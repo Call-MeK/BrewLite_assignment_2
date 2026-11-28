@@ -8,7 +8,6 @@ import { ApiError } from '@/lib/api-client';
 import { getProductById } from '@/services/product.service';
 import { resolveProductImage } from '@/lib/local-product-images';
 import type { CartItemDraft, ProductDetail, ProductSize } from '@/types/product';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 import { money } from '@/lib/money';
 import { useCartStore } from '@/store/useCartStore';
 
@@ -29,7 +28,6 @@ function isValidProduct(value: ProductDetail): boolean {
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
-  const cooldown = useRequestCooldown('GET', `/products/${id}`);
   const addItem = useCartStore((state) => state.addItem);
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,7 +115,7 @@ export default function ProductDetailPage() {
       <h1 className="text-2xl font-extrabold text-navy">{error.includes('Không tìm thấy') ? 'Không tìm thấy sản phẩm' : 'Chưa thể tải sản phẩm'}</h1>
       <p className="mt-3 text-content-secondary">{error || 'Dữ liệu sản phẩm không khả dụng.'}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <button disabled={cooldown.blocked} onClick={() => { if (cooldown.start()) void loadProduct(); }} className="btn-primary"><RefreshCw size={17} /> {cooldown.label || 'Thử lại'}</button>
+        <button onClick={() => void loadProduct()} className="btn-primary"><RefreshCw size={17} /> Thử lại</button>
         <Link href="/menu" className="btn-outline">Quay lại thực đơn</Link>
       </div>
     </div>;

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, FlaskConical, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 import { ApiError } from '@/lib/api-client';
 import { deleteIngredient, getRecipe, getRecipeCatalog, saveIngredient, saveRecipe, unitLabels, type IngredientUnit, type RecipeCatalog } from '@/services/recipe.service';
 import type { ProductSize } from '@/types/product';
@@ -33,11 +32,6 @@ export default function RecipeManagementPage() {
   selection.current = { productId, size };
   const catalogRequest = useRef<AbortController | null>(null);
   const recipeRequest = useRef<AbortController | null>(null);
-  const refresh = useRequestCooldown('GET', '/admin/recipes/catalog');
-  const recipeWrite = useRequestCooldown('PUT', '/admin/recipes/:productId/:size');
-  const ingredientCreate = useRequestCooldown('POST', '/admin/recipes/ingredients');
-  const ingredientUpdate = useRequestCooldown('PATCH', '/admin/recipes/ingredients/:id');
-  const ingredientDelete = useRequestCooldown('DELETE', '/admin/recipes/ingredients/:id');
 
   useEffect(() => {
     const controller = new AbortController(); catalogRequest.current = controller;
@@ -84,8 +78,8 @@ export default function RecipeManagementPage() {
     return () => { window.removeEventListener('auth-changed', onAuth); window.removeEventListener('storage', onAuth); };
   }, []);
 
-  async function mutate(action: string, cooldown: { start: () => boolean }, task: () => Promise<unknown>, after: () => void) {
-    if (busy || !cooldown.start()) return;
+  async function mutate(action: string, task: () => Promise<unknown>, after: () => void) {
+    if (busy) return;
     const token = localStorage.getItem('token'); setBusy(action); setError(''); setNotice('');
     try {
       await task(); if (localStorage.getItem('token') !== token) return;
@@ -101,13 +95,12 @@ export default function RecipeManagementPage() {
   const used = new Set(draft.map(item => item.ingredientId));
   const invalid = draft.some(item => !item.ingredientId || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) < 0.001 || Number(item.quantity) > 1000000 || (item.quantity.split('.')[1] || '').length > 3 || /e/i.test(item.quantity)) || used.size !== draft.length;
   const editing = catalog?.ingredients.find(item => item.id === form.id);
-  const ingredientCooldown = form.id ? ingredientUpdate : ingredientCreate;
   const changeSelection = (id: string, nextSize: ProductSize) => {
     if (dirty && !window.confirm('Bỏ thay đổi công thức chưa lưu?')) return;
     setProductId(id); setSize(nextSize); setError(''); setNotice('');
   };
   const updateRows = (rows: Row[]) => { setDraft(rows); setDirty(true); setNotice(''); };
-  const writeRecipe = (items: { ingredientId: string; quantity: number }[]) => mutate('recipe', recipeWrite, () => saveRecipe(productId, size, items), () => { setDirty(false); setRecipeReload(value => value + 1); });
+  const writeRecipe = (items: { ingredientId: string; quantity: number }[]) => mutate('recipe', () => saveRecipe(productId, size, items), () => { setDirty(false); setRecipeReload(value => value + 1); });
 
   return <div className="mx-auto max-w-6xl space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4 border-b-[1.5px] border-ink pb-5">
@@ -119,7 +112,7 @@ export default function RecipeManagementPage() {
     </header>
     {error && <p role="alert" className="rounded-ticket border-l-4 border-danger bg-danger-light p-4 text-sm text-danger">{error}</p>}
     {notice && <p role="status" className="rounded-ticket border-l-4 border-success bg-success-light p-4 text-sm text-success">{notice}</p>}
-    <div className="flex justify-end"><button type="button" className={button} disabled={loading || Boolean(busy) || refresh.blocked} onClick={() => { if (refresh.start()) { setError(''); setCatalogReload(value => value + 1); } }}><RefreshCw size={16} /> {loading ? 'Đang tải…' : refresh.label || 'Làm mới danh mục'}</button></div>
+    <div className="flex justify-end"><button type="button" className={button} disabled={loading || Boolean(busy)} onClick={() => { setError(''); setCatalogReload(value => value + 1); }}><RefreshCw size={16} /> {loading ? 'Đang tải…' : 'Làm mới danh mục'}</button></div>
     {catalog && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <section aria-labelledby="recipe-title" className="ticket min-w-0 space-y-5 p-5 sm:p-6">
         <h2 id="recipe-title" className="flex items-center gap-2 font-bold"><BookOpen size={20} className="text-primary" /> Công thức sản phẩm</h2>
@@ -135,20 +128,20 @@ export default function RecipeManagementPage() {
           {invalid && <p role="alert" className="text-xs text-danger">Mỗi nguyên liệu chỉ xuất hiện một lần. Định lượng từ 0,001 đến 1.000.000, tối đa 3 chữ số thập phân.</p>}
           <button type="button" className={button} disabled={Boolean(busy) || loading || draft.length >= Math.min(100, catalog.ingredients.length)} onClick={() => { const next = catalog.ingredients.find(item => !used.has(item.id)); if (next) updateRows([...draft, { key: crypto.randomUUID(), ingredientId: next.id, quantity: '1' }]); }}><Plus size={16} /> Thêm nguyên liệu</button>
           {!catalog.ingredients.length && <p className="text-xs text-content-secondary">Tạo nguyên liệu trong danh mục trước khi lập công thức.</p>}
-          <div className="flex flex-wrap gap-2 border-t border-dashed border-ink/25 pt-5"><button type="button" disabled={!dirty || invalid || Boolean(busy) || recipeWrite.blocked} onClick={() => void writeRecipe(draft.map(item => ({ ingredientId: item.ingredientId, quantity: Number(item.quantity) })))} className={`${button} border-primary !bg-primary !text-white hover:!bg-primary-hover`}><Save size={16} /> {busy === 'recipe' ? 'Đang lưu…' : recipeWrite.label || 'Lưu công thức'}</button><button type="button" disabled={!dirty || Boolean(busy)} onClick={() => setRecipeReload(value => value + 1)} className={button}>Bỏ thay đổi</button><button type="button" disabled={!draft.length || Boolean(busy) || recipeWrite.blocked} onClick={() => { if (window.confirm('Xóa toàn bộ định lượng của sản phẩm và size đang chọn?')) void writeRecipe([]); }} className={`${button} text-danger`}><Trash2 size={16} /> Xóa công thức</button></div>
+          <div className="flex flex-wrap gap-2 border-t border-dashed border-ink/25 pt-5"><button type="button" disabled={!dirty || invalid || Boolean(busy)} onClick={() => void writeRecipe(draft.map(item => ({ ingredientId: item.ingredientId, quantity: Number(item.quantity) })))} className={`${button} border-primary !bg-primary !text-white hover:!bg-primary-hover`}><Save size={16} /> {busy === 'recipe' ? 'Đang lưu…' : 'Lưu công thức'}</button><button type="button" disabled={!dirty || Boolean(busy)} onClick={() => setRecipeReload(value => value + 1)} className={button}>Bỏ thay đổi</button><button type="button" disabled={!draft.length || Boolean(busy)} onClick={() => { if (window.confirm('Xóa toàn bộ định lượng của sản phẩm và size đang chọn?')) void writeRecipe([]); }} className={`${button} text-danger`}><Trash2 size={16} /> Xóa công thức</button></div>
         </>}
         {!productId && <p role="status" className="text-sm text-content-secondary">Chưa có sản phẩm được cấu hình size.</p>}
       </section>
       <section aria-labelledby="ingredients-title" className="ticket min-w-0 space-y-5 p-5 sm:p-6">
         <h2 id="ingredients-title" className="flex items-center gap-2 font-bold"><FlaskConical size={20} className="text-primary" /> Danh mục nguyên liệu <span className="text-xs font-normal text-content-secondary">({catalog.ingredients.length})</span></h2>
-        <form onSubmit={event => { event.preventDefault(); if (form.name.trim()) void mutate('ingredient', ingredientCooldown, () => saveIngredient(form.id, form.name.trim(), form.unit), () => setForm({ id: '', name: '', unit: 'G' })); }} className="space-y-3 rounded-ticket border border-ink/15 bg-paper-deep/40 p-4">
+        <form onSubmit={event => { event.preventDefault(); if (form.name.trim()) void mutate('ingredient', () => saveIngredient(form.id, form.name.trim(), form.unit), () => setForm({ id: '', name: '', unit: 'G' })); }} className="space-y-3 rounded-ticket border border-ink/15 bg-paper-deep/40 p-4">
           <p className="text-sm font-semibold">{form.id ? 'Chỉnh sửa nguyên liệu' : 'Thêm nguyên liệu'}</p>
           <label className="block text-xs text-content-secondary">Tên nguyên liệu<input aria-label="Tên nguyên liệu" maxLength={100} required value={form.name} disabled={Boolean(busy)} onChange={event => setForm({ ...form, name: event.target.value })} className={`${control} mt-1 w-full`} placeholder="Ví dụ: Cà phê, sữa tươi…" /></label>
           <label className="block text-xs text-content-secondary">Đơn vị<select aria-label="Đơn vị nguyên liệu" value={form.unit} disabled={Boolean(busy) || Boolean(editing && (editing.recipeCount || used.has(editing.id)))} onChange={event => setForm({ ...form, unit: event.target.value as IngredientUnit })} className={`${control} mt-1 w-full`}>{Object.entries(unitLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           {editing && (editing.recipeCount > 0 || used.has(editing.id)) && <p className="text-xs text-content-secondary">Đơn vị của nguyên liệu đang dùng trong công thức được giữ cố định.</p>}
-          <div className="flex flex-wrap gap-2"><button type="submit" disabled={!form.name.trim() || Boolean(busy) || ingredientCooldown.blocked} className={button}><Save size={16} /> {busy === 'ingredient' ? 'Đang lưu…' : ingredientCooldown.label || (form.id ? 'Lưu nguyên liệu' : 'Thêm mới')}</button>{form.id && <button type="button" disabled={Boolean(busy)} onClick={() => setForm({ id: '', name: '', unit: 'G' })} className={button}>Hủy sửa</button>}</div>
+          <div className="flex flex-wrap gap-2"><button type="submit" disabled={!form.name.trim() || Boolean(busy)} className={button}><Save size={16} /> {busy === 'ingredient' ? 'Đang lưu…' : form.id ? 'Lưu nguyên liệu' : 'Thêm mới'}</button>{form.id && <button type="button" disabled={Boolean(busy)} onClick={() => setForm({ id: '', name: '', unit: 'G' })} className={button}>Hủy sửa</button>}</div>
         </form>
-        <ul className="max-h-[480px] divide-y divide-ink/10 overflow-y-auto">{catalog.ingredients.map(item => <li key={item.id} className="flex items-center justify-between gap-2 py-3"><div className="min-w-0"><p className="break-words text-sm font-semibold">{item.name} <span className="font-normal text-content-secondary">({unitLabels[item.unit]})</span></p><p className="mt-1 text-xs text-content-secondary">Dùng trong {item.recipeCount} công thức</p></div><div className="flex shrink-0 gap-1"><button type="button" aria-label={`Sửa ${item.name}`} disabled={Boolean(busy)} onClick={() => setForm({ id: item.id, name: item.name, unit: item.unit })} className={`${button} px-2`}><Pencil size={15} /></button><button type="button" aria-label={`Xóa ${item.name}`} title={item.recipeCount || used.has(item.id) ? 'Nguyên liệu đang được sử dụng' : ingredientDelete.label || 'Xóa nguyên liệu'} disabled={Boolean(busy) || Boolean(item.recipeCount) || used.has(item.id) || ingredientDelete.blocked} onClick={() => { if (window.confirm(`Xóa nguyên liệu ${item.name}?`)) void mutate('delete', ingredientDelete, () => deleteIngredient(item.id), () => { if (form.id === item.id) setForm({ id: '', name: '', unit: 'G' }); }); }} className={`${button} px-2 text-danger`}><Trash2 size={15} /></button></div></li>)}</ul>
+        <ul className="max-h-[480px] divide-y divide-ink/10 overflow-y-auto">{catalog.ingredients.map(item => <li key={item.id} className="flex items-center justify-between gap-2 py-3"><div className="min-w-0"><p className="break-words text-sm font-semibold">{item.name} <span className="font-normal text-content-secondary">({unitLabels[item.unit]})</span></p><p className="mt-1 text-xs text-content-secondary">Dùng trong {item.recipeCount} công thức</p></div><div className="flex shrink-0 gap-1"><button type="button" aria-label={`Sửa ${item.name}`} disabled={Boolean(busy)} onClick={() => setForm({ id: item.id, name: item.name, unit: item.unit })} className={`${button} px-2`}><Pencil size={15} /></button><button type="button" aria-label={`Xóa ${item.name}`} title={item.recipeCount || used.has(item.id) ? 'Nguyên liệu đang được sử dụng' : 'Xóa nguyên liệu'} disabled={Boolean(busy) || Boolean(item.recipeCount) || used.has(item.id)} onClick={() => { if (window.confirm(`Xóa nguyên liệu ${item.name}?`)) void mutate('delete', () => deleteIngredient(item.id), () => { if (form.id === item.id) setForm({ id: '', name: '', unit: 'G' }); }); }} className={`${button} px-2 text-danger`}><Trash2 size={15} /></button></div></li>)}</ul>
         {!catalog.ingredients.length && <p role="status" className="text-sm text-content-secondary">Chưa có nguyên liệu. Thêm nguyên liệu đầu tiên ở biểu mẫu trên.</p>}
       </section>
     </div>}

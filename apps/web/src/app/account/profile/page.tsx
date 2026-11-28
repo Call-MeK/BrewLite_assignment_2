@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { CircleUserRound } from 'lucide-react';
 import { ApiError, fetchApi } from '@/lib/api-client';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 
 interface Profile {
   id: string;
@@ -14,8 +13,6 @@ interface Profile {
 }
 
 export default function ProfilePage() {
-  const cooldown = useRequestCooldown('PUT', '/auth/me');
-  const retryCooldown = useRequestCooldown('GET', '/auth/me');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -48,7 +45,7 @@ export default function ProfilePage() {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile || saving || cooldown.blocked) return;
+    if (!profile || saving) return;
     if (!fullName.trim()) {
       setError('Vui lòng nhập họ và tên.');
       return;
@@ -58,7 +55,6 @@ export default function ProfilePage() {
       setError('Vui lòng nhập mật khẩu hiện tại để đổi email.');
       return;
     }
-    if (!cooldown.start()) return;
     setSaving(true);
     setError('');
     setMessage('');
@@ -95,7 +91,7 @@ export default function ProfilePage() {
       <p className="text-content-secondary">Đăng nhập để xem và chỉnh sửa hồ sơ.</p>
       <Link href="/login" className="btn-primary mt-5">Đăng nhập</Link>
     </div> : loading ? <p role="status" className="ticket p-8 text-content-secondary">Đang tải hồ sơ...</p> : !profile ? <div role="alert" className="rounded-ticket border-l-4 border-danger bg-danger-light p-6 text-danger">
-      {error || 'Không thể tải hồ sơ.'} <button type="button" disabled={retryCooldown.blocked} onClick={() => { if (retryCooldown.start()) window.location.reload(); }} className="font-semibold underline">{retryCooldown.label || 'Thử lại'}</button>
+      {error || 'Không thể tải hồ sơ.'} <button type="button" onClick={() => window.location.reload()} className="font-semibold underline">Thử lại</button>
     </div> : <div className="grid gap-6 md:grid-cols-[1fr_250px]">
       <div className="ticket p-6 sm:p-8">
         <h2 className="font-display text-xl font-bold text-navy">Thông tin cá nhân</h2>
@@ -112,7 +108,7 @@ export default function ProfilePage() {
           </label>}
           {error && <p role="alert" className="rounded-ticket border-l-4 border-danger bg-danger-light p-3 text-sm text-danger">{error}</p>}
           {message && <p role="status" className="rounded-ticket border-l-4 border-success bg-success-light p-3 text-sm text-success">{message}</p>}
-          <button type="submit" disabled={saving || cooldown.blocked} className="btn-primary px-6 disabled:opacity-60">{saving ? 'Đang lưu...' : cooldown.label || 'Lưu thay đổi'}</button>
+          <button type="submit" disabled={saving} className="btn-primary px-6 disabled:opacity-60">{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
         </form>
       </div>
       <aside className="ticket h-fit p-6">

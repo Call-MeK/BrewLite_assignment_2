@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 import { Coffee, RefreshCw, Search, ShoppingBag } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
 import { filterMenu } from '@/lib/menu-filter';
@@ -13,7 +12,6 @@ import { ProductPurchaseModal } from '@/components/menu/product-purchase-modal';
 import { money } from '@/lib/money';
 
 export default function MenuPage() {
-  const cooldown = useRequestCooldown('GET', '/products');
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -119,11 +117,10 @@ export default function MenuPage() {
         <div className="ticket p-8 text-center">
           <p className="font-semibold text-danger">{error}</p>
           <button
-            disabled={cooldown.blocked}
-            onClick={() => { if (cooldown.start()) void loadProducts(); }}
+            onClick={() => void loadProducts()}
             className="btn-primary mt-4"
           >
-            <RefreshCw size={16} aria-hidden="true" /> {cooldown.label || 'Thử lại'}
+            <RefreshCw size={16} aria-hidden="true" /> Thử lại
           </button>
         </div>
       ) : filtered.length === 0 ? (

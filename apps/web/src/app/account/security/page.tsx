@@ -3,7 +3,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ApiError, fetchApi } from '@/lib/api-client';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 
 interface AuthResult {
   accessToken: string;
@@ -16,7 +15,6 @@ interface AuthResult {
 }
 
 export default function SecurityPage() {
-  const cooldown = useRequestCooldown('POST', '/auth/change-password');
   const [hasToken, setHasToken] = useState<boolean | null>(null);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -31,14 +29,13 @@ export default function SecurityPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting || cooldown.blocked) return;
+    if (isSubmitting) return;
     setError('');
     setMessage('');
     if (newPassword !== confirmPassword) {
       setError('Mật khẩu xác nhận không khớp');
       return;
     }
-    if (!cooldown.start()) return;
     setIsSubmitting(true);
     try {
       const result = await fetchApi<AuthResult>('/auth/change-password', {
@@ -122,10 +119,10 @@ export default function SecurityPage() {
         {message && <p role="status" className="rounded-ticket border-l-4 border-success bg-success-light p-3 text-sm text-success">{message}</p>}
         <button
           type="submit"
-          disabled={isSubmitting || cooldown.blocked}
+          disabled={isSubmitting}
           className="btn-primary w-full disabled:opacity-60"
         >
-          {isSubmitting ? 'Đang xử lý...' : cooldown.label || 'Đổi mật khẩu'}
+          {isSubmitting ? 'Đang xử lý...' : 'Đổi mật khẩu'}
         </button>
       </form>
     </section>

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Wallet } from 'lucide-react';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 import { finishPaidPendingOrder } from '@/lib/pending-order';
 import { getOrder, type OrderDetail, type PaymentMethod } from '@/services/order.service';
 import { cancelZaloPay, createZaloPay, getLatestZaloPay, getZaloPayConfig, syncZaloPay, type ZaloPayPayment } from '@/services/zalopay.service';
@@ -22,10 +21,6 @@ export function ZaloPaySandboxPanel({ order, onOrderUpdated, onPendingChange, on
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const request = useRef<AbortController | null>(null);
-  const createCooldown = useRequestCooldown('POST', '/payments/zalopay');
-  const syncCooldown = useRequestCooldown('POST', `/payments/zalopay/${payment?.id || 'pending'}/sync`);
-  const refreshCooldown = useRequestCooldown('GET', `/payments/zalopay/orders/${order.id}`);
-  const reserveRefresh = refreshCooldown.start;
 
   const publish = useCallback((next: ZaloPayPayment | null, updated: OrderDetail) => {
     setPayment(next);
@@ -78,7 +73,7 @@ export function ZaloPaySandboxPanel({ order, onOrderUpdated, onPendingChange, on
   }, [refreshPayment, reload, onPendingChange, onPaymentChange]);
 
   useEffect(() => {
-    const refreshVisible = () => { if (document.visibilityState === 'visible' && reserveRefresh()) void refreshPayment(); };
+    const refreshVisible = () => { if (document.visibilityState === 'visible') void refreshPayment(); };
     window.addEventListener('focus', refreshVisible);
     document.addEventListener('visibilitychange', refreshVisible);
     const waiting = payment?.status === 'PENDING'
@@ -89,7 +84,7 @@ export function ZaloPaySandboxPanel({ order, onOrderUpdated, onPendingChange, on
       document.removeEventListener('visibilitychange', refreshVisible);
       if (timer !== null) window.clearInterval(timer);
     };
-  }, [refreshPayment, reserveRefresh, payment?.status, payment?.reviewReason, order.status]);
+  }, [refreshPayment, payment?.status, payment?.reviewReason, order.status]);
 
   useEffect(() => {
     let token = localStorage.getItem('token');
@@ -118,7 +113,6 @@ export function ZaloPaySandboxPanel({ order, onOrderUpdated, onPendingChange, on
 
   async function act(create: boolean) {
     if (busy || request.current) return;
-    if (!(create ? createCooldown.start() : syncCooldown.start())) return;
     const controller = new AbortController();
     request.current = controller;
     const token = localStorage.getItem('token');
@@ -175,7 +169,7 @@ export function ZaloPaySandboxPanel({ order, onOrderUpdated, onPendingChange, on
     <h2 id="zalopay-title" className="flex items-center gap-2 font-display text-lg font-bold"><Wallet size={22} className="text-primary" /> ZaloPay Sandbox</h2>
     <p className="mt-2 text-sm text-content-secondary">Thanh toán thử nghiệm qua cổng ZaloPay. Không dùng tiền thật.</p>
     {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
-    {(!loaded || error) && <button type="button" disabled={busy || refreshCooldown.blocked} onClick={() => { if (refreshCooldown.start()) setReload((value) => value + 1); }} className="mt-3 min-h-11 font-semibold text-primary disabled:opacity-50">{busy ? 'Đang kiểm tra…' : refreshCooldown.label || 'Tải lại'}</button>}
+    {(!loaded || error) && <button type="button" disabled={busy} onClick={() => setReload((value) => value + 1)} className="mt-3 min-h-11 font-semibold text-primary disabled:opacity-50">{busy ? 'Đang kiểm tra…' : 'Tải lại'}</button>}
     {loaded && !enabled && <p className="mt-3 text-sm text-content-secondary">ZaloPay Sandbox chưa được bật hoặc chưa có cấu hình đầy đủ.</p>}
     {payment && <div className="mt-4 space-y-2 rounded-ticket border border-ink/15 bg-paper p-4 text-sm">
       <p className="font-semibold">{payment.reviewReason ? 'Giao dịch cần kiểm tra' : payment.status === 'SUCCESS' ? 'ZaloPay đã xác nhận thành công' : payment.status === 'FAILED' ? 'Giao dịch thất bại hoặc hết hạn' : 'Đang chờ xác nhận từ ZaloPay'}</p>
@@ -186,12 +180,12 @@ export function ZaloPaySandboxPanel({ order, onOrderUpdated, onPendingChange, on
       {payment.paymentUrl && payment.status === 'PENDING' && enabled && <a href={payment.paymentUrl} className="btn-primary px-4">Tiếp tục thanh toán trên ZaloPay</a>}
       {payment.status === 'PENDING' && enabled && payable && <button type="button" disabled={busy} onClick={() => void changeMethod()} className="btn-outline ml-2 disabled:opacity-50">{busy ? 'Đang kiểm tra…' : 'Đổi phương thức thanh toán'}</button>}
       {!payment.paymentUrl && payment.status === 'PENDING' && <p className="text-sm">Chưa nhận được liên kết thanh toán. Hãy chọn Kiểm tra kết quả trước khi thử lại.</p>}
-      {enabled && <button type="button" disabled={busy || syncCooldown.blocked} onClick={() => void act(false)} className="ml-2 min-h-11 px-2 font-semibold text-primary disabled:opacity-50">{busy ? 'Đang kiểm tra…' : syncCooldown.label || 'Kiểm tra kết quả'}</button>}
+      {enabled && <button type="button" disabled={busy} onClick={() => void act(false)} className="ml-2 min-h-11 px-2 font-semibold text-primary disabled:opacity-50">{busy ? 'Đang kiểm tra…' : 'Kiểm tra kết quả'}</button>}
       {payment.status === 'PENDING' && <p className="text-xs text-content-secondary">Trạng thái tự cập nhật mỗi 15 giây khi mở trang và khi quay lại tab. Chọn “Kiểm tra kết quả” để truy vấn ZaloPay nếu chưa nhận được xác nhận.</p>}
     </div>}
     {loaded && enabled && payable && !active && <div className="mt-4 space-y-3">
       <label className="block text-sm font-semibold">Phương thức sandbox<select value={method} disabled={busy} onChange={(event) => setMethod(event.target.value as PaymentMethod)} className="field mt-2"><option value="E_WALLET">Ví ZaloPay</option><option value="BANK_CARD">Thẻ nội địa</option></select></label>
-      <button type="button" disabled={busy || createCooldown.blocked} onClick={() => void act(true)} className="btn-primary w-full disabled:opacity-50">{busy ? 'Đang tạo giao dịch…' : createCooldown.label || 'Tạo thanh toán ZaloPay Sandbox'}</button>
+      <button type="button" disabled={busy} onClick={() => void act(true)} className="btn-primary w-full disabled:opacity-50">{busy ? 'Đang tạo giao dịch…' : 'Tạo thanh toán ZaloPay Sandbox'}</button>
     </div>}
   </section>;
 }

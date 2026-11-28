@@ -51,7 +51,15 @@ export function useCartReady() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    Promise.resolve(useCartStore.persist.rehydrate()).finally(() => setReady(true));
+    const sync = () => {
+      Promise.resolve(useCartStore.persist.rehydrate()).finally(() => setReady(true));
+    };
+    sync();
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === 'brewlite-cart') sync();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   return ready;

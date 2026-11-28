@@ -9,7 +9,6 @@ import {
 import type { ManagedPayment } from '@/types/payment-management';
 import { syncZaloPay } from '@/services/zalopay.service';
 import { getManagedPayment } from '@/services/payment-management.service';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 
 export function PaymentDetailDialog({ payment, onClose, onUpdated }: {
   payment: ManagedPayment; onClose: () => void; onUpdated: (payment: ManagedPayment) => void;
@@ -18,7 +17,6 @@ export function PaymentDetailDialog({ payment, onClose, onUpdated }: {
   const request = useRef<AbortController | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
-  const cooldown = useRequestCooldown('POST', `/payments/zalopay/${payment.id}/sync`);
 
   useEffect(() => {
     const element = dialog.current;
@@ -30,7 +28,7 @@ export function PaymentDetailDialog({ payment, onClose, onUpdated }: {
 
   const review = needsPaymentReview(payment);
   async function sync() {
-    if (syncing || cooldown.blocked || !cooldown.start()) return;
+    if (syncing) return;
     const controller = new AbortController();
     request.current = controller;
     const token = localStorage.getItem('token');
@@ -90,7 +88,7 @@ export function PaymentDetailDialog({ payment, onClose, onUpdated }: {
         </section>
 
         {payment.source === 'ZALOPAY_SANDBOX' && <div>
-          <button type="button" onClick={() => void sync()} disabled={syncing || cooldown.blocked} className="btn-primary min-h-11 px-4 text-white disabled:opacity-50">{syncing ? 'Đang đồng bộ…' : cooldown.label || 'Đồng bộ trạng thái ZaloPay'}</button>
+          <button type="button" onClick={() => void sync()} disabled={syncing} className="btn-primary min-h-11 px-4 text-white disabled:opacity-50">{syncing ? 'Đang đồng bộ…' : 'Đồng bộ trạng thái ZaloPay'}</button>
           {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
         </div>}
 

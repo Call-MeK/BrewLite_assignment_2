@@ -5,7 +5,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fetchApi } from '@/lib/api-client';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 
 interface PublicUser {
   id: string;
@@ -29,7 +28,6 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [returnPath, setReturnPath] = useState('/');
   const isRegister = mode === 'register';
-  const cooldown = useRequestCooldown('POST', isRegister ? '/auth/register' : '/auth/login');
 
   useEffect(() => {
     const next = new URLSearchParams(window.location.search).get('next');
@@ -38,13 +36,12 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting || cooldown.blocked) return;
+    if (isSubmitting) return;
     setError('');
     if (isRegister && password !== confirmPassword) {
       setError('Mật khẩu xác nhận không khớp');
       return;
     }
-    if (!cooldown.start()) return;
     setIsSubmitting(true);
     try {
       const result = await fetchApi<AuthResult>(
@@ -157,8 +154,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             </p>
           )}
 
-          <button type="submit" disabled={isSubmitting || cooldown.blocked} className="btn-primary w-full disabled:opacity-50">
-            {isSubmitting ? 'Đang xử lý...' : cooldown.label || (isRegister ? 'Tạo tài khoản' : 'Đăng nhập')}
+          <button type="submit" disabled={isSubmitting} className="btn-primary w-full disabled:opacity-50">
+            {isSubmitting ? 'Đang xử lý...' : isRegister ? 'Tạo tài khoản' : 'Đăng nhập'}
           </button>
         </form>
 

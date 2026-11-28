@@ -16,7 +16,6 @@ import { ApiError } from '@/lib/api-client';
 import { getZaloPayConfig } from '@/services/zalopay.service';
 import { getManagedPayment, getManagedPayments } from '@/services/payment-management.service';
 import type { ManagedPayment, PaymentFilters, PaymentManagementResult, PaymentSource } from '@/types/payment-management';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 
 const pageSize = 6;
 const sources: { value: PaymentFilters['source']; label: string }[] = [
@@ -39,9 +38,6 @@ function StatusBadge({ payment }: { payment: ManagedPayment }) {
 }
 
 export default function PaymentManagementPage() {
-  const cooldown = useRequestCooldown('GET', '/admin/payments');
-  const detailCooldown = useRequestCooldown('GET', '/admin/payments/:id');
-  const reserveRefresh = cooldown.start;
   const [result, setResult] = useState<PaymentManagementResult | null>(null);
   const [filters, setFilters] = useState<PaymentFilters>(initialFilters);
   const [page, setPage] = useState(1);
@@ -129,7 +125,7 @@ export default function PaymentManagementPage() {
 
   useEffect(() => {
     function refreshVisible() {
-      if (document.visibilityState === 'visible' && reserveRefresh()) setRefresh((value) => value + 1);
+      if (document.visibilityState === 'visible') setRefresh((value) => value + 1);
     }
     window.addEventListener('focus', refreshVisible);
     document.addEventListener('visibilitychange', refreshVisible);
@@ -137,7 +133,7 @@ export default function PaymentManagementPage() {
       window.removeEventListener('focus', refreshVisible);
       document.removeEventListener('visibilitychange', refreshVisible);
     };
-  }, [reserveRefresh]);
+  }, []);
 
   function updateFilters(patch: Partial<PaymentFilters>) {
     setFilters((previous) => ({ ...previous, ...patch }));
@@ -145,7 +141,7 @@ export default function PaymentManagementPage() {
   }
 
   async function openPayment(id: string) {
-    if (detailLoading || detailCooldown.blocked || !detailCooldown.start()) return;
+    if (detailLoading) return;
     detailRequest.current?.abort();
     const controller = new AbortController();
     const token = localStorage.getItem('token');
@@ -176,7 +172,7 @@ export default function PaymentManagementPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-ticket border border-ink/15 bg-paper-deep/50 px-3 py-2 text-xs font-semibold text-content-secondary">ZALOPAY SANDBOX</span>
-            <button type="button" onClick={() => { if (cooldown.start()) setRefresh((value) => value + 1); }} disabled={loading || invalidDates || cooldown.blocked} className={buttonClass}><RefreshCw size={18} aria-hidden="true" /> {cooldown.label || 'Làm mới'}</button>
+            <button type="button" onClick={() => setRefresh((value) => value + 1)} disabled={loading || invalidDates} className={buttonClass}><RefreshCw size={18} aria-hidden="true" /> Làm mới</button>
           </div>
         </div>
       </header>
@@ -203,7 +199,7 @@ export default function PaymentManagementPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 pt-5 sm:px-6"><div><h2 id="transactions-title" className="text-lg font-bold">Giao dịch thanh toán</h2><p className="mt-1 text-xs text-content-secondary">Thống kê trên toàn bộ giao dịch khớp bộ lọc · Thời gian GMT+7</p></div><span className="rounded-ticket border border-ink/15 bg-paper px-3 py-1 text-xs font-semibold text-content-secondary">{ready ? `${total} giao dịch` : '—'}</span></div>
 
         <div className="flex gap-1 overflow-x-auto border-b border-border-light px-5 sm:px-6" role="group" aria-label="Lọc theo nguồn giao dịch">
-          {sources.map((source) => <button key={source.value} type="button" aria-pressed={filters.source === source.value} disabled={cooldown.blocked} onClick={() => { if (cooldown.start()) updateFilters({ source: source.value }); }} className={`min-h-12 shrink-0 border-b-2 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${filters.source === source.value ? 'border-primary text-primary' : 'border-transparent text-content-secondary hover:text-primary'}`}>{source.label}</button>)}
+          {sources.map((source) => <button key={source.value} type="button" aria-pressed={filters.source === source.value} onClick={() => updateFilters({ source: source.value })} className={`min-h-12 shrink-0 border-b-2 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${filters.source === source.value ? 'border-primary text-primary' : 'border-transparent text-content-secondary hover:text-primary'}`}>{source.label}</button>)}
         </div>
 
         <div className="space-y-3 p-5 sm:px-6">
@@ -214,7 +210,7 @@ export default function PaymentManagementPage() {
             <label className="block text-xs font-semibold text-content-secondary">Đến ngày<input type="date" value={filters.to} aria-invalid={invalidDates} aria-describedby={invalidDates ? 'payment-date-error' : undefined} onChange={(event) => updateFilters({ to: event.target.value })} className={`${controlClass} mt-2`} /></label>
           </div>
           {invalidDates && <p id="payment-date-error" role="alert" className="text-sm text-danger">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>}
-          {hasFilters && <button type="button" disabled={cooldown.blocked} onClick={() => { if (cooldown.start()) { setFilters(initialFilters); setPage(1); } }} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={14} aria-hidden="true" /> Xóa bộ lọc</button>}
+          {hasFilters && <button type="button" onClick={() => { setFilters(initialFilters); setPage(1); }} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={14} aria-hidden="true" /> Xóa bộ lọc</button>}
         </div>
 
         <div className="overflow-x-auto">
@@ -228,7 +224,7 @@ export default function PaymentManagementPage() {
                 <td className="whitespace-nowrap px-5 py-4 font-bold tabular-nums">{money(payment.amount)}</td>
                 <td className="px-5 py-4"><StatusBadge payment={payment} /><p className="mt-1.5 text-[11px] text-content-secondary">{reconciliationLabels[payment.reconciliation]}</p></td>
                 <td className="whitespace-nowrap px-5 py-4 text-xs tabular-nums text-content-secondary">{time(payment.createdAt)}</td>
-                <td className="px-5 py-4"><button type="button" disabled={detailLoading || detailCooldown.blocked} onClick={() => openPayment(payment.id)} aria-label={`Xem chi tiết ${payment.id}`} className="inline-flex min-h-11 items-center gap-1 rounded-ticket px-2 text-xs font-bold text-primary hover:bg-primary-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">{detailCooldown.label || 'Xem'} <ArrowRight size={15} aria-hidden="true" /></button></td>
+                <td className="px-5 py-4"><button type="button" disabled={detailLoading} onClick={() => openPayment(payment.id)} aria-label={`Xem chi tiết ${payment.id}`} className="inline-flex min-h-11 items-center gap-1 rounded-ticket px-2 text-xs font-bold text-primary hover:bg-primary-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">Xem <ArrowRight size={15} aria-hidden="true" /></button></td>
               </tr>)}
               {visible.length === 0 && <tr><td colSpan={6} className="px-5 py-12 text-center"><Search size={28} className="mx-auto text-primary" aria-hidden="true" /><p role="status" className="mt-3 font-bold">{invalidDates ? 'Khoảng ngày chưa hợp lệ' : loading ? 'Đang tải giao dịch…' : error ? 'Chưa tải được dữ liệu' : 'Không tìm thấy giao dịch'}</p><p className="mt-2 text-sm text-content-secondary">{invalidDates ? 'Điều chỉnh ngày bắt đầu và ngày kết thúc để xem dữ liệu.' : loading ? 'Vui lòng chờ.' : error ? 'Kiểm tra thông báo phía trên và chọn Làm mới để thử lại.' : 'Thử thay đổi từ khóa hoặc xóa bộ lọc.'}</p></td></tr>}
             </tbody>
@@ -237,7 +233,7 @@ export default function PaymentManagementPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/15 px-5 py-4 sm:px-6">
           <p role="status" aria-live="polite" className="text-xs text-content-secondary">{ready ? `Hiển thị ${visible.length === 0 ? 0 : offset + 1}–${offset + visible.length} / ${total} giao dịch` : 'Chưa có dữ liệu hiển thị'}</p>
-          <nav aria-label="Phân trang giao dịch" className="flex items-center gap-2"><button type="button" disabled={!ready || cooldown.blocked || currentPage === 1} onClick={() => { if (cooldown.start()) setPage(currentPage - 1); }} aria-label="Trang giao dịch trước" className={`${buttonClass} px-3`}><ChevronLeft size={17} aria-hidden="true" /></button><span className="px-2 text-xs font-semibold">Trang {currentPage} / {pages}</span><button type="button" disabled={!ready || cooldown.blocked || currentPage >= pages} onClick={() => { if (cooldown.start()) setPage(currentPage + 1); }} aria-label="Trang giao dịch sau" className={`${buttonClass} px-3`}><ChevronRight size={17} aria-hidden="true" /></button></nav>
+          <nav aria-label="Phân trang giao dịch" className="flex items-center gap-2"><button type="button" disabled={!ready || currentPage === 1} onClick={() => setPage(currentPage - 1)} aria-label="Trang giao dịch trước" className={`${buttonClass} px-3`}><ChevronLeft size={17} aria-hidden="true" /></button><span className="px-2 text-xs font-semibold">Trang {currentPage} / {pages}</span><button type="button" disabled={!ready || currentPage >= pages} onClick={() => setPage(currentPage + 1)} aria-label="Trang giao dịch sau" className={`${buttonClass} px-3`}><ChevronRight size={17} aria-hidden="true" /></button></nav>
         </div>
       </section>
 

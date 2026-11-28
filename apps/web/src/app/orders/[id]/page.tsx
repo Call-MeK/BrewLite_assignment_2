@@ -9,12 +9,9 @@ import { formatDateTime as date } from '@/lib/date';
 import { money } from '@/lib/money';
 import { clearPendingOrder } from '@/lib/pending-order';
 import { cancelOrder, getOrder, orderStatusLabel, type OrderDetail } from '@/services/order.service';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const cooldown = useRequestCooldown('POST', `/orders/${id}/cancel`);
-  const retryCooldown = useRequestCooldown('GET', `/orders/${id}`);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
@@ -43,7 +40,7 @@ export default function OrderDetailPage() {
   useEffect(() => { void loadOrder(); }, [loadOrder]);
 
   async function handleCancel() {
-    if (!order || busy || cooldown.blocked || !window.confirm(order.status === 'PAID' ? 'Hủy đơn đã thanh toán? Tiền cần được hoàn thủ công; điểm đã dùng sẽ được trả lại và điểm đã thưởng sẽ bị thu hồi.' : 'Bạn muốn hủy đơn hàng này? Điểm đã dùng sẽ được trả lại.') || !cooldown.start()) return;
+    if (!order || busy || !window.confirm(order.status === 'PAID' ? 'Hủy đơn đã thanh toán? Tiền cần được hoàn thủ công; điểm đã dùng sẽ được trả lại và điểm đã thưởng sẽ bị thu hồi.' : 'Bạn muốn hủy đơn hàng này? Điểm đã dùng sẽ được trả lại.')) return;
     setBusy(true);
     setError('');
     try {
@@ -70,7 +67,7 @@ export default function OrderDetailPage() {
       <h1 className="text-2xl font-extrabold text-navy">Đăng nhập để xem đơn hàng</h1>
       <Link href="/login?next=%2Forders" className="btn-primary mt-5">Đăng nhập</Link>
     </div> : loading ? <p role="status" className="ticket p-8 text-content-secondary">Đang tải đơn hàng...</p> : !order ? <div className="rounded-ticket border-l-4 border-danger bg-danger-light p-6 text-danger" role="alert">
-      {error || 'Không tìm thấy đơn hàng.'} <button type="button" disabled={retryCooldown.blocked} onClick={() => { if (retryCooldown.start()) void loadOrder(); }} className="ml-2 font-semibold underline">{retryCooldown.label || 'Thử lại'}</button>
+      {error || 'Không tìm thấy đơn hàng.'} <button type="button" onClick={() => void loadOrder()} className="ml-2 font-semibold underline">Thử lại</button>
     </div> : <>
       <header className="border-b-[1.5px] border-ink pb-4">
         <p className="kicker">Chi tiết đơn hàng</p>
@@ -108,7 +105,7 @@ export default function OrderDetailPage() {
           </div>}
           {['PENDING', 'PAYMENT_FAILED', 'PAID'].includes(order.status) && <div className="mt-4">
             {order.status === 'PAID' && <p className="text-sm text-content-secondary">Bạn có thể hủy trước khi quán bắt đầu pha chế. Tiền cần được hoàn thủ công; điểm đã dùng được trả lại và điểm đã thưởng bị thu hồi.</p>}
-            <button type="button" onClick={() => void handleCancel()} disabled={busy || cooldown.blocked} className="mt-3 min-h-11 w-full font-semibold text-danger hover:underline disabled:opacity-60">{cooldown.label || 'Hủy đơn hàng'}</button>
+            <button type="button" onClick={() => void handleCancel()} disabled={busy} className="mt-3 min-h-11 w-full font-semibold text-danger hover:underline disabled:opacity-60">Hủy đơn hàng</button>
           </div>}
         </aside>
       </div>

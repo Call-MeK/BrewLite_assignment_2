@@ -7,10 +7,8 @@ import { ApiError } from '@/lib/api-client';
 import { formatDateTime as date } from '@/lib/date';
 import { money } from '@/lib/money';
 import { getOrders, orderStatusLabel, type OrderSummary } from '@/services/order.service';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 
 export default function OrdersPage() {
-  const cooldown = useRequestCooldown('GET', '/orders/me');
   const [page, setPage] = useState(1);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -49,7 +47,7 @@ export default function OrdersPage() {
     {unauthorized ? <div className="ticket p-8 text-center">
       <p className="text-content-secondary">Đăng nhập để xem đơn hàng của bạn.</p>
       <Link href="/login?next=%2Forders" className="btn-primary mt-5">Đăng nhập</Link>
-    </div> : loading ? <p role="status" className="ticket p-8 text-content-secondary">Đang tải đơn hàng...</p> : error ? <div role="alert" className="rounded-ticket border-l-4 border-danger bg-danger-light p-6 text-danger">{error}<button type="button" disabled={cooldown.blocked} onClick={() => { if (cooldown.start()) window.location.reload(); }} className="ml-2 font-semibold underline">{cooldown.label || 'Thử lại'}</button></div> : orders.length === 0 ? <div className="ticket p-10 text-center">
+    </div> : loading ? <p role="status" className="ticket p-8 text-content-secondary">Đang tải đơn hàng...</p> : error ? <div role="alert" className="rounded-ticket border-l-4 border-danger bg-danger-light p-6 text-danger">{error}<button type="button" onClick={() => window.location.reload()} className="ml-2 font-semibold underline">Thử lại</button></div> : orders.length === 0 ? <div className="ticket p-10 text-center">
       <ClipboardList size={38} className="mx-auto text-primary" aria-hidden="true" />
       <h2 className="mt-4 text-xl font-bold text-navy">Chưa có đơn hàng</h2>
       <p className="mt-2 text-content-secondary">Chọn món trong thực đơn để bắt đầu nhé.</p>
@@ -70,9 +68,9 @@ export default function OrdersPage() {
         </Link>)}
       </div>
       <div className="flex justify-between gap-3">
-        <button type="button" disabled={page === 1 || cooldown.blocked} onClick={() => { if (cooldown.start()) { setLoading(true); setError(''); setPage(page - 1); } }} className="btn-quiet min-h-11 px-4 disabled:opacity-40">{cooldown.label || 'Trang trước'}</button>
+        <button type="button" disabled={page === 1} onClick={() => { setLoading(true); setError(''); setPage(page - 1); }} className="btn-quiet min-h-11 px-4 disabled:opacity-40">Trang trước</button>
         <span className="self-center text-sm text-content-secondary">Trang {page}</span>
-        <button type="button" disabled={!hasNextPage || cooldown.blocked} onClick={() => { if (cooldown.start()) { setLoading(true); setError(''); setPage(page + 1); } }} className="btn-quiet min-h-11 px-4 disabled:opacity-40">{cooldown.label || 'Trang sau'}</button>
+        <button type="button" disabled={!hasNextPage} onClick={() => { setLoading(true); setError(''); setPage(page + 1); }} className="btn-quiet min-h-11 px-4 disabled:opacity-40">Trang sau</button>
       </div>
     </>}
   </section>;

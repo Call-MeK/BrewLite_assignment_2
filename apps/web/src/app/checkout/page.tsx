@@ -1,7 +1,5 @@
 'use client';
 
-import { useRequestCooldown } from '@/components/use-request-cooldown';
-
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -14,7 +12,6 @@ import { money } from '@/lib/money';
 type Promotion = { code: string; description: string | null; discountPercent: number | null; discountAmount: string | null; maxDiscount: string | null; minOrderAmount: string; endDate: string | null };
 
 export default function CheckoutPage() {
-  const cooldown = useRequestCooldown('POST', '/orders');
   const router = useRouter();
   const [items, setItems] = useState<CartItemDraft[]>([]);
   const [ready, setReady] = useState(false);
@@ -62,6 +59,26 @@ export default function CheckoutPage() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const syncOnLogout = () => {
+      if (localStorage.getItem('token')) return;
+      try {
+        const parsed = JSON.parse(localStorage.getItem('brewlite-cart') || '[]');
+        setItems(Array.isArray(parsed) ? parsed : []);
+      } catch { setItems([]); }
+      setUserId(null);
+      setAvailablePoints(null);
+      setPendingOrder(null);
+      setPointsToUse(0);
+    };
+    window.addEventListener('auth-changed', syncOnLogout);
+    window.addEventListener('storage', syncOnLogout);
+    return () => {
+      window.removeEventListener('auth-changed', syncOnLogout);
+      window.removeEventListener('storage', syncOnLogout);
+    };
+  }, []);
+
   const total = items.reduce((sum, item) => sum + item.estimatedUnitPrice * item.quantity, 0);
   const selectedPromotion = promotions.find((promotion) => promotion.code === promotionCode.trim().toUpperCase());
   const promotionDiscount = selectedPromotion && total >= Number(selectedPromotion.minOrderAmount)
@@ -73,7 +90,7 @@ export default function CheckoutPage() {
   const pointsDiscount = validPoints ? pointsToUse * 100 : 0;
 
   async function placeOrder() {
-    if (busy || cooldown.blocked || !ready || items.length === 0) return;
+    if (busy || !ready || items.length === 0) return;
     if (items.length > 50) { setError('Mỗi đơn hàng được tối đa 50 dòng món.'); return; }
     if (!validPoints) {
       setError('Điểm sử dụng phải là bội số của 10 và không vượt quá điểm khả dụng hoặc giá trị đơn hàng.');
@@ -87,7 +104,6 @@ export default function CheckoutPage() {
       setError('Could not verify your account. Sign in again before placing the order.');
       return;
     }
-    if (!cooldown.start()) return;
     setBusy(true);
     setError('');
     try {
@@ -142,7 +158,7 @@ export default function CheckoutPage() {
         {pendingOrder ? <p className="mt-5 border-t border-dashed border-ink/25 pt-4 font-bold text-navy">Số tiền của đơn: {pendingOrder.finalAmount === undefined ? 'Xem chi tiết đơn' : money(pendingOrder.finalAmount)}</p> : <div className="mt-5 space-y-2 border-t border-dashed border-ink/25 pt-4 text-sm"><p className="flex justify-between gap-3"><span className="text-content-secondary">Tạm tính</span><span className="price">{money(total)}</span></p><p className="flex justify-between gap-3"><span className="text-content-secondary">Giảm bằng điểm</span><span className="price">{pointsDiscount > 0 ? `-${money(pointsDiscount)}` : money(0)}</span></p><p className="mt-2 flex items-baseline justify-between gap-3 border-t-[1.5px] border-ink pt-3 text-base font-bold text-navy"><span>Dự kiến thanh toán</span><span className="price font-display text-xl font-extrabold text-primary">{money(total - promotionDiscount - pointsDiscount)}</span></p></div>}
         <p className="mt-3 text-xs leading-5 text-content-secondary">Giá chính xác được tính khi tạo đơn. Điểm sẽ được hoàn nếu bạn hủy đơn trước khi thanh toán.</p>
         {error && <p role="alert" className="mt-4 rounded-ticket border-l-4 border-danger bg-danger-light p-3 text-sm text-danger">{error} Nếu kết nối bị ngắt, hãy kiểm tra <Link href="/orders" className="font-semibold underline">lịch sử đơn hàng</Link> trước khi thử lại.</p>}
-        <button type="button" onClick={() => void placeOrder()} disabled={busy || cooldown.blocked || !ready || !validPoints || items.length > 50} className="btn-primary mt-5 w-full disabled:opacity-50">{busy ? 'Đang xử lý...' : cooldown.label || (pendingOrder ? 'Tiếp tục chọn phương thức' : 'Đặt hàng và thanh toán')}</button>
+        <button type="button" onClick={() => void placeOrder()} disabled={busy || !ready || !validPoints || items.length > 50} className="btn-primary mt-5 w-full disabled:opacity-50">{busy ? 'Đang xử lý...' : pendingOrder ? 'Tiếp tục chọn phương thức' : 'Đặt hàng và thanh toán'}</button>
       </aside>
     </div>}
   </section>;

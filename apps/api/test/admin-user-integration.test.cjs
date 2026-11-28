@@ -9,7 +9,6 @@ const { PrismaClient } = require('@prisma/client');
 if (!process.env.PAYMENT_TEST_DATABASE_URL || new URL(process.env.PAYMENT_TEST_DATABASE_URL).searchParams.get('schema') === 'public') throw new Error('A disposable test schema is required');
 process.env.DATABASE_URL = process.env.PAYMENT_TEST_DATABASE_URL;
 process.env.NODE_ENV = 'test';
-process.env.REQUEST_LIMITS_ENABLED = 'false';
 process.env.JWT_SECRET = 'admin-user-integration-test-only';
 const { AppModule } = require('../src/app.module');
 const { TransformInterceptor } = require('../src/common/interceptors/transform.interceptor');

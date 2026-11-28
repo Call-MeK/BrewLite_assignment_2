@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 import { ApiError } from '@/lib/api-client';
 import { getManagedUsers, getUserAccess, setUserRole, userRoleLabels, type UserRole, type UsersResult } from '@/services/user-management.service';
 
@@ -25,8 +24,6 @@ export default function UserManagementPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
-  const writes = useRequestCooldown('PATCH', '/admin/users/:id/role');
-  const refresh = useRequestCooldown('GET', '/admin/users');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +58,7 @@ export default function UserManagementPage() {
   }, []);
 
   async function changeRole(id: string, next: UserRole) {
-    if (saving || !writes.start()) return;
+    if (saving) return;
     const token = localStorage.getItem('token');
     setSaving(id); setError(''); setMessage('');
     try {
@@ -87,7 +84,7 @@ export default function UserManagementPage() {
     {message && <p role="status" className="rounded-ticket border-l-4 border-success bg-success-light p-4 text-sm text-success">{message}</p>}
     <section aria-labelledby="users-title" className="ticket overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6"><h2 id="users-title" className="flex items-center gap-2 font-bold"><Users size={20} className="text-primary" /> Danh sách tài khoản <span className="text-sm font-normal text-content-secondary">({result?.pagination.total ?? 0})</span></h2>
-        <button type="button" disabled={loading || Boolean(saving) || refresh.blocked} onClick={() => { if (refresh.start()) setReload(value => value + 1); }} className={button}><RefreshCw size={16} /> {refresh.label || 'Làm mới'}</button>
+        <button type="button" disabled={loading || Boolean(saving)} onClick={() => setReload(value => value + 1)} className={button}><RefreshCw size={16} /> Làm mới</button>
       </div>
       <div className="grid gap-4 px-5 pb-5 sm:grid-cols-[1fr_220px] sm:px-6">
         <label className="text-xs font-semibold text-content-secondary">Tìm khách hàng<span className="relative mt-2 block"><Search size={17} className="pointer-events-none absolute left-3 top-3 text-content-secondary" /><input type="search" maxLength={100} placeholder="Tên hoặc email…" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} className={`${control} w-full pl-10`} /></span></label>
@@ -100,7 +97,7 @@ export default function UserManagementPage() {
           <td className="px-5 py-4"><p className="font-semibold">{user.fullName || 'Chưa cập nhật tên'} {user.id === myId && <span className="text-xs text-primary">(Bạn)</span>}</p><p className="mt-1 text-xs text-content-secondary">{user.email}</p></td>
           <td className="px-5 py-4"><span className={`whitespace-nowrap rounded-ticket border px-2.5 py-1 text-xs font-semibold ${user.role === 'ADMIN' ? 'border-primary/30 bg-primary-light text-primary' : 'border-ink/15 bg-paper text-content-secondary'}`}>{userRoleLabels[user.role]}</span></td>
           <td className="px-5 py-4 tabular-nums">{user.loyaltyPoints.toLocaleString('vi-VN')}</td><td className="px-5 py-4 tabular-nums">{user.orderCount}</td><td className="whitespace-nowrap px-5 py-4 text-xs text-content-secondary">{date(user.createdAt)}</td>
-          <td className="px-5 py-4"><select aria-label={`Quyền của ${user.email}`} title={user.id === myId ? 'Không thể tự thay đổi quyền của mình' : undefined} value={user.role} disabled={user.id === myId || Boolean(saving) || writes.blocked} onChange={event => void changeRole(user.id, event.target.value as UserRole)} className={control}><option value="CUSTOMER">Khách hàng</option><option value="ADMIN">Quản trị viên</option></select>{saving === user.id && <p className="mt-1 text-xs text-content-secondary">Đang lưu…</p>}</td>
+          <td className="px-5 py-4"><select aria-label={`Quyền của ${user.email}`} title={user.id === myId ? 'Không thể tự thay đổi quyền của mình' : undefined} value={user.role} disabled={user.id === myId || Boolean(saving)} onChange={event => void changeRole(user.id, event.target.value as UserRole)} className={control}><option value="CUSTOMER">Khách hàng</option><option value="ADMIN">Quản trị viên</option></select>{saving === user.id && <p className="mt-1 text-xs text-content-secondary">Đang lưu…</p>}</td>
         </tr>)}{!result?.items.length && <tr><td colSpan={6} role="status" className="px-5 py-12 text-center text-content-secondary">{loading ? 'Đang tải khách hàng…' : error ? 'Chưa tải được danh sách khách hàng.' : 'Không tìm thấy khách hàng phù hợp.'}</td></tr>}</tbody>
       </table></div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/15 px-5 py-4"><p aria-live="polite" className="text-xs text-content-secondary">{result ? `${result.pagination.total} tài khoản · Trang ${page}/${pages}` : 'Chưa có dữ liệu hiển thị'}</p><nav aria-label="Phân trang khách hàng" className="flex gap-2"><button type="button" aria-label="Trang khách hàng trước" disabled={loading || !result || page <= 1} onClick={() => setPage(page - 1)} className={button}><ChevronLeft size={18} /></button><button type="button" aria-label="Trang khách hàng sau" disabled={loading || !result || page >= pages} onClick={() => setPage(page + 1)} className={button}><ChevronRight size={18} /></button></nav></div>

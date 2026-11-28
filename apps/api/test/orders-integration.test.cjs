@@ -16,7 +16,6 @@ if (!databaseUrl || !new URL(databaseUrl).searchParams.get('schema') || new URL(
 }
 process.env.DATABASE_URL = databaseUrl;
 process.env.NODE_ENV = 'test';
-process.env.REQUEST_LIMITS_ENABLED = 'false';
 process.env.JWT_SECRET = 'orders-integration-test-only';
 const prisma = new PrismaClient();
 const owner = randomUUID(), admin = randomUUID(), outsider = randomUUID(), productId = randomUUID();

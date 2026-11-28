@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CircleUserRound } from 'lucide-react';
 import { ApiError, fetchApi } from '@/lib/api-client';
+import { clearLogoutStorage } from '@/lib/pending-order';
 import { getUserAccess } from '@/services/user-management.service';
+import { useCartStore } from '@/store/useCartStore';
 
 interface PublicUser {
   id: string;
@@ -50,7 +52,7 @@ export function AuthNav() {
   }, []);
 
   function logout() {
-    localStorage.removeItem('token');
+    clearLogoutStorage(localStorage, () => useCartStore.getState().clearCart());
     setUser(null);
     setAdmin(false);
     window.dispatchEvent(new Event('auth-changed'));

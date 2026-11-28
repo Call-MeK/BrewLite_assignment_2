@@ -16,12 +16,24 @@ export function savePendingOrder(storage: StorageLike, orderId: string, userId: 
   storage.setItem(keys.cart, cart);
 }
 
-export function clearPendingOrder(storage: StorageLike, orderId: string) {
-  if (storage.getItem(keys.id) !== orderId) return false;
+function removePendingOrderKeys(storage: StorageLike) {
   storage.removeItem(keys.id);
   storage.removeItem(keys.userId);
   storage.removeItem(keys.cart);
+}
+
+export function clearPendingOrder(storage: StorageLike, orderId: string) {
+  if (storage.getItem(keys.id) !== orderId) return false;
+  removePendingOrderKeys(storage);
   return true;
+}
+
+/** Xóa toàn bộ phiên đăng nhập, giỏ hàng cục bộ và đơn chờ thanh toán khi người dùng đăng xuất. */
+export function clearLogoutStorage(storage: StorageLike, resetCart?: () => void) {
+  storage.removeItem('token');
+  resetCart?.();
+  storage.removeItem(keys.savedCart);
+  removePendingOrderKeys(storage);
 }
 
 export function finishPaidPendingOrder(storage: StorageLike, orderId: string) {

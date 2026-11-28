@@ -5,7 +5,6 @@ import { Check, Coffee, Minus, Plus, RefreshCw, ShoppingBag, X } from 'lucide-re
 import { resolveProductImage } from '@/lib/local-product-images';
 import { getProductById } from '@/services/product.service';
 import type { CartItemDraft, ProductDetail, ProductSize } from '@/types/product';
-import { useRequestCooldown } from '@/components/use-request-cooldown';
 import { money } from '@/lib/money';
 import { useCartStore } from '@/store/useCartStore';
 
@@ -18,7 +17,6 @@ interface Props {
 }
 
 export function ProductPurchaseModal({ productId, initialItem, editingIndex, onClose, onSaved }: Props) {
-  const cooldown = useRequestCooldown('GET', `/products/${productId}`);
   const addItem = useCartStore((state) => state.addItem);
   const replaceItem = useCartStore((state) => state.replaceItem);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -84,7 +82,7 @@ export function ProductPurchaseModal({ productId, initialItem, editingIndex, onC
 
   return <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} aria-label="Đặt mua sản phẩm" className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto rounded-ticket border-[1.5px] border-ink bg-white p-0 text-content-primary shadow-ticket-hover backdrop:bg-ink/70">
     <button type="button" onClick={onClose} aria-label="Đóng cửa sổ đặt mua" className="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-ticket border border-ink/20 bg-white text-ink hover:bg-paper-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={21} /></button>
-    {!product && !error ? <div className="grid min-h-80 place-items-center text-content-secondary" role="status">Đang tải sản phẩm...</div> : !product ? <div className="grid min-h-80 place-content-center p-8 text-center"><p role="alert" className="text-danger">{error}</p><button type="button" disabled={cooldown.blocked} onClick={() => { if (cooldown.start()) setRetry((value) => value + 1); }} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-ticket bg-primary px-5 font-bold text-white"><RefreshCw size={17} /> {cooldown.label || 'Thử lại'}</button></div> : <div className="grid lg:grid-cols-[44%_56%]">
+    {!product && !error ? <div className="grid min-h-80 place-items-center text-content-secondary" role="status">Đang tải sản phẩm...</div> : !product ? <div className="grid min-h-80 place-content-center p-8 text-center"><p role="alert" className="text-danger">{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-ticket bg-primary px-5 font-bold text-white"><RefreshCw size={17} /> Thử lại</button></div> : <div className="grid lg:grid-cols-[44%_56%]">
       <div className="flex h-52 items-center justify-center overflow-hidden bg-primary-light sm:h-72 lg:h-auto lg:min-h-[580px]">{product.imageUrl ? <img src={resolveProductImage(product)} alt={product.name} className="h-full w-full object-cover" /> : <Coffee size={80} className="text-primary/40" aria-hidden="true" />}</div>
       <div className="flex flex-col p-5 sm:p-8 lg:p-10">
         <p className="text-xs font-semibold text-primary">BrewLite, đặt mua</p>
