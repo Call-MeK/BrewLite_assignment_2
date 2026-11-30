@@ -1,64 +1,38 @@
-# Đọc tài liệu BrewLite – Assignment 2
+# Tài liệu dự án BrewLite – Assignment 2
 
-BrewLite là app đặt cà phê: **Next.js** (frontend) + **NestJS** (backend) + **PostgreSQL**,
-thanh toán **ZaloPay Sandbox**. Tài liệu đã được gọn lại theo đúng 5 task của đề Assignment 2.
+BrewLite là ứng dụng đặt đồ uống **không dùng tiền mặt** cho một quán cà phê duy nhất, xây dựng trên kiến trúc Monorepo gồm **Next.js 15** (frontend), **NestJS 11** (backend REST API) và **PostgreSQL 16** (Prisma 6 ORM), tích hợp cổng thanh toán **ZaloPay Sandbox**.
 
-Muốn chạy thử dự án: xem [README gốc](../README.md).
+Hướng dẫn cài đặt, chạy local bằng Docker và vận hành tổng quan xem tại [README gốc](../README.md).
 
 ---
 
-## 1. Đọc gì trước (10 phút)
+## 1. Tài liệu đọc nhanh
 
-| Thứ tự | File | Nội dung |
+| Thứ tự | Tài liệu | Nội dung chính |
 |---|---|---|
-| 1 | [requirements/context-and-scope.md](requirements/context-and-scope.md) | Bối cảnh, 6 stakeholder, in/out-scope, giả định, ràng buộc, rủi ro |
-| 2 | [requirements/srs.md](requirements/srs.md) | FR-01…12, NFR-01…09, MoSCoW, tiêu chí chấp nhận |
-| 3 | [requirements/use-case-uc01.md](requirements/use-case-uc01.md) | Đặc tả use-case trọng tâm: đặt và thanh toán đơn |
-| 4 | [traceability-matrix.md](traceability-matrix.md) | FR → use-case → sơ đồ → code → test |
+| 1 | [requirements/context-and-scope.md](requirements/context-and-scope.md) | Bối cảnh, 5 vấn đề nghiệp vụ (`P1–P5`), 6 stakeholder, phạm vi In/Out-of-Scope, rủi ro `RK-01..06` |
+| 2 | [requirements/srs.md](requirements/srs.md) | Yêu cầu chức năng (`FR-01…12` / chi tiết `FR-01…22`), phi chức năng (`NFR`), MoSCoW và tiêu chí chấp nhận |
+| 3 | [requirements/use-case-uc01.md](requirements/use-case-uc01.md) | Đặc tả Use Case trọng tâm `UC-ORD-01` (Đặt đơn, ZaloPay Sandbox, Hủy đơn & Cron 15 phút) |
+| 4 | [traceability-matrix.md](traceability-matrix.md) | Ma trận truy vết `FR/NFR → Use-Case/US → Sơ đồ → Code/API → Test` |
 
 ---
 
-## 2. Theo task của đề
+## 2. Cấu trúc tài liệu theo Task Assignment 2
 
-| Task | Tài liệu |
-|---|---|
-| 1 – Yêu cầu | [requirements/](requirements/): context-and-scope, srs, use-case-uc01, product-backlog |
-| 2 – Mô hình hóa | [diagrams/](diagrams/): use-case, activity, sequence, class, state machine (`order/state-machine.md`) |
-| 3 – Kiến trúc | [architecture/](architecture/): 2 ADR + deployment diagram; [database-design.md](database-design.md) |
-| 4 – Sprint 1 | [requirements/product-backlog.md](requirements/product-backlog.md), [git-convention.md](git-convention.md), `.github/workflows/ci.yml` |
-| 5 – Sprint 2 & CD | [deployment.md](deployment.md), `.github/workflows/cd.yml`, [test-scenarios/test-scenarios.md](test-scenarios/test-scenarios.md) |
-| Truy vết | [traceability-matrix.md](traceability-matrix.md) |
-
----
-
-## 3. Chia việc viết báo cáo (3 người)
-
-Chi tiết từng mục, nguồn đọc và hình cần lấy: **[REPORT-SOURCE-MAP.md](REPORT-SOURCE-MAP.md)**.
-
-| Người | Phần | File LaTeX |
+| Task | Tạo phẩm / Thư mục | Nội dung |
 |---|---|---|
-| **A** – Dương Anh Khoa (3124410154) | Ch.1 Tổng quan + Task 1 + Task 2 | `report/sections/00`, `01`, `02` |
-| **B** – Võ Thị Thuỷ (3124410351) | Task 3 + Task 4 + mục 9 | `report/sections/03`, `04`, `09` |
-| **C** – Võ Quốc Anh (3124410010) | Task 5 + mục 8 truy vết + kết luận | `report/sections/05`, `08`, `10` |
-
-Build báo cáo: `cd docs/report` rồi `latexmk -pdf as2.tex`.
-
-**Trạng thái bản thảo (27 trang, build sạch):** phần A (Chương 1 + Task 1 + Task 2) đã xong,
-trang in 3–16. Phần B và C còn khung `TODO` trong `03`, `04`, `05`, `08`, `09`, `10`.
-Bảng thành viên ở `sections/00-thanh-vien.tex` vẫn để chỗ trống họ tên/MSSV.
+| **Task 1 – Yêu cầu** | [requirements/](requirements/) | `context-and-scope.md`, `srs.md`, `use-case-uc01.md`, [use-cases-extended.md](requirements/use-cases-extended.md) (`UC-PRD-01`, `ZP01–07`, `UM01–05`, `RC01–06`), [product-backlog.md](requirements/product-backlog.md) |
+| **Task 2 – Mô hình hóa** | [diagrams/](diagrams/) & [order/state-machine.md](order/state-machine.md) | Toàn bộ 86 sơ đồ PlantUML (`.puml` + `.svg`): Use Case, Activity, Sequence, Class Domain, Order State Machine ([xem mục lục sơ đồ](diagrams/README.md)) |
+| **Task 3 – Kiến trúc & CSDL** | [architecture/](architecture/) & [database-design.md](database-design.md) | [architecture.md](architecture/architecture.md), 2 ADR ([001-monorepo](architecture/adr/001-monorepo.md), [002-payment-zalopay-sandbox](architecture/adr/002-payment-zalopay-sandbox.md)), [deployment-diagram](architecture/deployment-diagram.puml), [database-uml](database-uml.puml) |
+| **Task 4 – Sprint 1 & CI** | [requirements/product-backlog.md](requirements/product-backlog.md) & [git-convention.md](git-convention.md) | Product Backlog 12 User Story (2 Sprint), Definition of Done, Git Flow & Conventional Commits, `.github/workflows/ci.yml` |
+| **Task 5 – Sprint 2, CD & Kiểm thử** | [deployment.md](deployment.md) & [test-scenarios/test-scenarios.md](test-scenarios/test-scenarios.md) | Quy trình triển khai Vercel / Render / Neon, `.github/workflows/cd.yml`, danh mục kịch bản kiểm thử và rollback |
+| **Truy vết & Báo cáo** | [traceability-matrix.md](traceability-matrix.md) & [report/](report/) | Ma trận truy vết đầy đủ và báo cáo Assignment 2 ([as2.pdf](report/as2.pdf), mã nguồn LaTeX [as2.tex](report/as2.tex)) |
+| **Hình ảnh minh họa** | [figures/](figures/) | Ảnh chụp giao diện thực tế (`figures/as2/`) và ảnh PNG phục vụ biên dịch LaTeX (`figures/diagrams/`) |
 
 ---
 
-## 4. Ba quy tắc quan trọng nhất
+## 3. Quy tắc kiến trúc bất biến
 
-1. **Tiền và tồn kho chỉ tính ở backend**, trong transaction; client không gửi `userId`, `finalAmount`.
-2. **Thanh toán idempotent**: bắt buộc `Idempotency-Key`, callback lặp không tạo giao dịch/điểm trùng.
-3. **Không commit secret**: chỉ commit `.env.example`; giá trị thật để trong `.env` / `apps/api/.env`.
-
----
-
-## 5. Tài liệu lưu trữ
-
-Các đặc tả chi tiết theo từng chức năng (`auth/`, `cart/`, `payment/`…), quy ước đặt tên, checklist
-review và báo cáo Assignment 1 đã được chuyển vào [`_archive/`](_archive/). Chỉ mở khi cần tra cứu
-sâu; không dùng làm nguồn chính cho báo cáo Assignment 2.
+1. **Backend là nguồn sự thật duy nhất về giá và tồn kho:** Toàn bộ tính giá, áp voucher/điểm, trừ kho theo định lượng (BOM) và hoàn kho theo snapshot `OrderIngredient` được thực hiện trong transaction ACID tại backend; client không tự gửi `userId` hoặc `finalAmount`.
+2. **Thanh toán idempotent:** `POST /api/v1/payments/zalopay` bắt buộc `Idempotency-Key`; callback IPN xác thực chữ ký HMAC-SHA256 bằng `timingSafeEqual`; lặp callback/`sync` không tạo giao dịch hoặc cộng điểm trùng.
+3. **Không commit secret:** Chỉ commit `.env.example`; khóa bí mật thực tế cấu hình qua biến môi trường trên local/CI/Render/Vercel.

@@ -1,0 +1,76 @@
+@startuml
+title BrewLite - Tạo thanh toán và thanh toán lại (ZP02, ZP03, ZP07)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Khách hàng" as Actor
+participant "Frontend\n(Next.js)" as FE
+participant "ZaloPay Controller\n/ JwtGuard" as API
+participant "ZaloPaySandboxService" as SVC
+database "Database\n(PostgreSQL)" as DB
+participant "ZaloPaySandboxGateway" as GW
+participant "ZaloPay Sandbox\n(External Host)" as ZP
+
+Actor -> FE: 1. Chọn phương thức (Ví/Thẻ) & bấm "Thanh toán"
+FE -> API: 2. POST /payments/zalopay + { orderId, method }\nHeader: Idempotency-Key + Bearer JWT
+API -> SVC: 3. create(userId, dto, idempotencyKey) sau JwtAuthGuard
+note over API, SVC: Kiểm tra Idempotency-Key (1-255 ký tự); tính requestHash SHA-256
+
+SVC -> DB: 4. BEGIN Transaction; SELECT id FROM orders WHERE id = orderId FOR UPDATE
+SVC -> DB: 5. findUnique(orderId)
+alt Đơn hàng không tồn tại hoặc không phải chủ đơn
+  DB --> API: 6. 404 Not Found / 403 Forbidden; ROLLBACK
+else Kiểm tra Idempotency-Key đã tồn tại
+  SVC -> DB: 7. findUnique(idempotencyKey)
+  alt Idempotency-Key đã tồn tại và trùng requestHash (Replay)
+    SVC --> FE: 8. Trả lại thông tin Payment hiện có (Không gọi mạng ra ZaloPay)
+  else Idempotency-Key bị xung đột dữ liệu khác
+    SVC --> API: 9. 409 Conflict; ROLLBACK
+  end
+else Đơn hàng hợp lệ và Idempotency-Key mới
+  SVC -> DB: 10. Kiểm tra trạng thái đơn: status in [PENDING, PAYMENT_FAILED]
+  alt Trạng thái không hợp lệ hoặc đã có thanh toán PENDING/SUCCESS
+    SVC --> API: 11. 409 Conflict; ROLLBACK
+  else Đủ điều kiện tạo thanh toán
+    opt Đơn hàng đang ở trạng thái PAYMENT_FAILED (ZP07: Thanh toán lại)
+      SVC -> DB: 12. OrdersService.transition(orderId, 'PENDING', 'ZaloPay retry')
+    end
+    SVC -> DB: 13. INSERT Payment (status='PENDING', providerOrderId, amount=finalAmount, expiresAt=now+15m)
+    SVC -> DB: 14. COMMIT Transaction
+    
+    SVC -> GW: 15. create(payment, userId, orderNumber)
+    GW -> ZP: 16. POST /v2/create (app_id, app_trans_id, amount, embed_data, mac HMAC-SHA256)
+    alt ZaloPay từ chối tạo giao dịch (return_code = 2)
+      ZP --> GW: 17. return_code: 2
+      GW --> SVC: accepted = false
+      SVC -> DB: 18. UPDATE Payment (status='FAILED', failureReason='ZaloPay từ chối...')
+      SVC -> DB: 19. OrdersService.transition(orderId, 'PAYMENT_FAILED')
+      SVC --> FE: 20. Trả Payment thất bại (status: FAILED)
+    else Mạng lỗi hoặc timeout (503 Service Unavailable)
+      GW --> SVC: ServiceUnavailableException
+      SVC -> DB: 21. UPDATE Payment (failureReason='Chưa xác định kết quả...')
+      SVC --> FE: 22. Trả Payment PENDING kèm thông báo cần đồng bộ trạng thái
+    else ZaloPay chấp nhận thành công (return_code = 1)
+      ZP --> GW: 23. return_code: 1, order_url: "https://sbcheckout.zalopay.vn/..."
+      GW --> SVC: accepted = true, paymentUrl
+      SVC -> DB: 24. UPDATE Payment SET paymentUrl
+      SVC --> FE: 25. Trả Payment { id, status: 'PENDING', paymentUrl }
+      FE -> ZP: 26. (ZP03) Chuyển hướng trình duyệt sang order_url
+      ZP --> Actor: 27. Hiển thị trang quét mã QR / nhập thẻ thanh toán
+    end
+  end
+end
+@enduml

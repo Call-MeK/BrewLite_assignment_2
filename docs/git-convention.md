@@ -1,56 +1,50 @@
-# 📜 QUY CHUẨN GIT & QUY TRÌNH LÀM VIỆC (GIT CONVENTION)
+# Quy chuẩn Git & Quy trình làm việc (Git Convention)
 
-Tài liệu này là quy chuẩn bắt buộc cho **tất cả 7 thành viên** nhóm dự án BrewLite nhằm đảm bảo mã nguồn đồng nhất, lịch sử commit rõ ràng khi giảng viên nghiệm thu.
-
----
-
-## 1. MÔ HÌNH NHÁNH (GIT BRANCHING MODEL)
-
-Hệ thống áp dụng mô hình Git Flow rút gọn:
-
-* **`main`**: Nhánh ổn định cao nhất, chỉ chứa code đã qua nghiệm thu cuối Sprint. **Không commit trực tiếp lên main!**
-* **`develop`**: Nhánh tích hợp chung của cả nhóm trong suốt quá trình phát triển Sprint.
-* **`feat/<tên-tính-năng>`**: Nhánh cá nhân để phát triển tính năng mới.
-* **`fix/<tên-lỗi>`**: Nhánh sửa lỗi phát sinh trong quá trình kiểm thử.
-
-### Quy tắc đặt tên nhánh:
-- Sử dụng chữ thường, ngăn cách bằng dấu gạch ngang (`-`), dùng tiếng Anh ngắn gọn.
-- Ví dụ hợp lệ:
-  - `feat/auth-jwt` (Thành viên làm tính năng đăng ký/đăng nhập)
-  - `feat/product-menu` (Thành viên làm hiển thị menu)
-  - `feat/cart-state` (Thành viên làm giỏ hàng Zustand)
-  - `feat/zalopay-payment` (Thành viên làm thanh toán)
-  - `fix/cart-total-price` (Sửa lỗi tính tiền giỏ hàng)
+Tài liệu này là quy chuẩn làm việc cho **6 thành viên** Nhóm 05 dự án BrewLite nhằm đảm bảo mã nguồn đồng nhất và lịch sử commit minh bạch khi nghiệm thu.
 
 ---
 
-## 2. QUY CHUẨN COMMIT (CONVENTIONAL COMMITS)
+## 1. Mô hình nhánh (Git Branching Model)
 
-Mỗi commit phải giải thích rõ hành động vừa thực hiện theo cú pháp:
+Dự án áp dụng mô hình Git Flow rút gọn:
 
-```
-<loại>: <mô tả ngắn gọn bằng tiếng Anh hoặc tiếng Việt>
+- **`main`:** Nhánh ổn định, lưu mã nguồn đã kiểm thử và nghiệm thu (CI chạy trên mọi push/PR vào `main`, làm nguồn deploy Vercel/Render).
+- **`develop`:** Nhánh tích hợp công việc của các thành viên trong Sprint.
+- **`feat/<scope>`:** Nhánh phát triển tính năng mới (ví dụ: `feat/product-menu`, `feat/auth-jwt`, `feat/cart-state`, `feat/payment`).
+- **`fix/<scope>`:** Nhánh sửa lỗi phát sinh (ví dụ: `fix/cart-total-price`).
+- **`docs/<scope>`:** Nhánh cập nhật tài liệu, sơ đồ UML và báo cáo.
+
+Quy tắc đặt tên: chữ thường, nối bằng dấu gạch ngang (`-`), ngắn gọn bằng tiếng Anh.
+
+---
+
+## 2. Quy chuẩn Commit (Conventional Commits)
+
+Cú pháp:
+
+```text
+<type>(<scope>): <mô tả ngắn gọn>
 ```
 
-### Các loại commit (Types):
-* **`feat:`** Thêm tính năng mới (Ví dụ: `feat: add GET /products API`, `feat: add cart drawer UI`)
-* **`fix:`** Sửa lỗi (Ví dụ: `fix: resolve stock quantity validation on checkout`)
-* **`docs:`** Cập nhật tài liệu, README, diagram (Ví dụ: `docs: update API endpoints table`)
-* **`refactor:`** Tối ưu hoặc tái cấu trúc code mà không đổi logic (Ví dụ: `refactor: extract product card component`)
-* **`test:`** Thêm hoặc sửa test case (Ví dụ: `test: add unit test for order state machine`)
-* **`chore:`** Thay đổi cấu hình, package.json, docker (Ví dụ: `chore: update prisma dependencies`)
+Các loại commit chính:
+- **`feat:`** Thêm tính năng mới (ví dụ: `feat: add GET /products API`).
+- **`fix:`** Sửa lỗi (ví dụ: `fix: resolve stock quantity validation on checkout`).
+- **`docs:`** Cập nhật tài liệu, README, sơ đồ UML, báo cáo.
+- **`refactor:`** Tối ưu cấu trúc code không làm thay đổi hành vi nghiệp vụ.
+- **`test:`** Bổ sung hoặc cập nhật unit, integration, E2E test.
+- **`chore:`** Cấu hình CI/CD, Prisma, dependencies, Docker.
 
 ---
 
-## 3. QUY TRÌNH PULL REQUEST (PR) & MERGE
+## 3. Quy trình Pull Request (PR) & Review
 
-1. Trước khi tạo PR, dev phải kéo code mới nhất từ `develop` về nhánh của mình và chạy thử:
-   ```bash
+1. Đồng bộ thay đổi mới nhất từ nhánh tích hợp (`develop` hoặc `main`) trước khi mở PR:
+   ```powershell
    git checkout develop
    git pull origin develop
-   git checkout feat/<tên-nhánh>
+   git checkout feat/<scope>
    git merge develop
    ```
-2. Đảm bảo dự án **không bị lỗi build TypeScript** ở cả `apps/web` và `apps/api`.
-3. Tạo Pull Request vào nhánh `develop`.
-4. Mỗi PR phải được **ít nhất 1 thành viên khác review** duyệt trước khi merge.
+2. Đảm bảo build, lint và test đều đạt ở cả `apps/web` và `apps/api`.
+3. Tạo Pull Request kèm mô tả phạm vi, cách kiểm chứng và cập nhật tài liệu trong `docs/` nếu thay đổi yêu cầu/API/sơ đồ.
+4. Mỗi PR cần ít nhất **1 thành viên khác review** và **CI (`Frontend CI` + `Backend CI`) đạt trạng thái xanh** trước khi merge.

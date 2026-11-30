@@ -1,0 +1,38 @@
+@startuml
+title Sequence - UC2.3: Tìm kiếm sản phẩm theo tên
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #24476B
+skinparam sequence {
+    ParticipantBackgroundColor #E5F2FF
+    ParticipantBorderColor #3984C6
+    ParticipantFontColor #17365D
+    LifeLineBorderColor #94A3B8
+    LifeLineBackgroundColor #F8FAFC
+}
+
+actor "Khách hàng" as Customer
+participant "Giao diện menu" as MenuUI
+participant "Product State" as State
+
+note right of State
+  Tiền điệu kiện: Product [] đã được nạp ở
+  chức năng xem menu sản phẩm thành công
+end note
+
+Customer -> MenuUI : 1. Bấm vào thanh tìm kiếm và\nnhập từ khóa
+MenuUI -> MenuUI : xử lý từ khóa
+MenuUI -> State : 2. Lấy sản phẩm theo từ khóa
+
+alt Có sản phẩm trùng khớp
+    State --> MenuUI : 3. Trả danh sách sản phẩm
+    MenuUI --> Customer : 4. Hiển thị sản phẩm
+else Không có sản phẩm trùng khớp
+    State --> MenuUI : 5. Trả lỗi lấy sản phẩm
+    MenuUI --> Customer : 6. Hiển thị thông báo không\ntìm thấy món
+end
+
+@enduml

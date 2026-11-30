@@ -1,0 +1,46 @@
+@startuml
+title BrewLite - Lưu hoặc làm rỗng công thức (RC06)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Quản trị viên" as Actor
+participant "Frontend" as FE
+participant "Recipes API\n/ Guards" as API
+participant "RecipesService" as SVC
+database "Database" as DB
+
+Actor -> FE: 1. Chọn nguyên liệu, định lượng; lưu công thức
+FE -> API: 2. PUT :productId/:size + { items } + JWT
+API -> SVC: 3. JWT + ADMIN; kiểm tra DTO; save(...)
+note over FE, DB: Tối đa 100 thành phần; ingredientId không trùng; quantity 0.001-1,000,000 và tối đa 3 chữ số thập phân.
+
+SVC -> DB: 4. BEGIN; khóa product_size_prices FOR UPDATE
+
+alt Sản phẩm / size không tồn tại
+  DB --> API: 5. 404; ROLLBACK
+else Cặp sản phẩm / size tồn tại
+  SVC -> DB: 6. Nếu items khác rỗng: khóa nguyên liệu FOR SHARE, theo ID
+  alt Có ingredientId không tồn tại
+    DB --> API: 7. 400; ROLLBACK; giữ nguyên công thức cũ
+  else Các nguyên liệu hợp lệ hoặc items rỗng
+    SVC -> DB: 8. DELETE các thành phần cũ theo productId + size
+    SVC -> DB: 9. Nếu items khác rỗng: INSERT toàn bộ thành phần mới
+    SVC -> DB: 10. Đọc lại công thức trong transaction; COMMIT
+    DB --> API: 11. Công thức đã lưu: { productId, size, items }
+    API --> Actor: 12. Hiển thị công thức mới
+  end
+end
+@enduml

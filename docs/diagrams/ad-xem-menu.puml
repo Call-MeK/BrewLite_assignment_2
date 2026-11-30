@@ -1,0 +1,68 @@
+@startuml
+title Activity - UC2.1: Xem menu sản phẩm
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor black
+skinparam activity {
+    BackgroundColor white
+    BorderColor black
+    DiamondBackgroundColor white
+    DiamondBorderColor black
+    FontColor black
+}
+
+|Khách hàng|
+|Giao diện Menu (MenuPage)|
+|products[] (state)|
+|ProductsController|
+|CSDL (PostgreSQL)|
+
+|Khách hàng|
+start
+:Truy cập trang menu;
+
+|Giao diện Menu (MenuPage)|
+:setLoading(true)\nproducts = [] (khởi tạo);
+:Gửi yêu cầu lấy danh sách sản phẩm;
+
+|ProductsController|
+:Nhận yêu cầu;
+
+|CSDL (PostgreSQL)|
+:Truy vấn dữ liệu sản phẩm;
+
+|ProductsController|
+if (Lấy dữ liệu\nthành công?) then (Có)
+    :Trả dữ liệu;
+
+    |Giao diện Menu (MenuPage)|
+    :Lấy danh sách sản phẩm\nthành công;
+
+    |products[] (state)|
+    :Ghi danh sách sản phẩm\nvào state;
+    note right: Khởi tạo: products = []
+
+    |Giao diện Menu (MenuPage)|
+    :Hiện thị lưới sản phẩm;
+    |Khách hàng|
+    stop
+else (Không)
+    |Giao diện Menu (MenuPage)|
+    :Bắt ApiError\nsetError(message);
+    :Thông báo thử lại;
+
+    |Khách hàng|
+    if (Bấm\n'Thử lại'?) then (Có)
+        |Giao diện Menu (MenuPage)|
+        :Gửi yêu cầu lấy danh sách sản phẩm;
+        detach
+    else (Không)
+        stop
+    endif
+endif
+
+@enduml

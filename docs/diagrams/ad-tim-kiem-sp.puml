@@ -1,0 +1,42 @@
+@startuml
+title Activity - UC2.3: Tìm kiếm sản phẩm theo tên
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor black
+skinparam activity {
+    BackgroundColor white
+    BorderColor black
+    DiamondBackgroundColor white
+    DiamondBorderColor black
+    FontColor black
+}
+
+|Khách hàng|
+start
+:Gõ từ khóa vào ô tìm kiếm;
+
+|Giao diện Menu (MenuPage)|
+:Chuẩn hóa từ khóa;
+
+|products[] (state)|
+floating note right: Tiền điều kiện: products[] đã được nạp
+:Truy vấn danh sách sản phẩm trong\nState;
+if (Danh sách sản phẩm\ntrùng khớp) then (Có)
+    |Giao diện Menu (MenuPage)|
+    :Trả danh sách sản phẩm;
+    :Hiển thị sản phẩm;
+    |Khách hàng|
+    stop
+else (Không)
+    |Giao diện Menu (MenuPage)|
+    :Trả lỗi;
+    |Khách hàng|
+    :Thông báo không tìm thấy món;
+    stop
+endif
+
+@enduml

@@ -1,0 +1,74 @@
+@startuml
+title BrewLite - Tiếp nhận Callback và ghi nhận thanh toán (ZP06)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+participant "ZaloPay Server" as ZP
+participant "ZaloPay Controller" as API
+participant "ZaloPaySandboxGateway" as GW
+participant "ZaloPaySandboxService" as SVC
+database "Database\n(PostgreSQL)" as DB
+participant "OrdersService" as ORD
+
+ZP -> API: 1. POST /payments/zalopay/callback\n{ data: JSON_string, mac: HMAC_string, type: 1 }
+API -> SVC: 2. callback(body)
+SVC -> GW: 3. verifyCallback(body)
+note over GW: Tính HMAC-SHA256(key2, body.data);\nSo khớp bằng crypto.timingSafeEqual
+
+alt Chữ ký MAC không hợp lệ
+  GW --> SVC: 4. Ném lỗi 400 Bad Request
+  SVC --> API: 5. HttpException (< 500)
+  API --> ZP: 6. HTTP 200 { return_code: -1, return_message: 'Invalid callback' }
+else Chữ ký MAC hợp lệ
+  GW --> SVC: 7. ZaloPaySuccess { providerOrderId, transactionId, amount }
+  SVC -> SVC: 8. settle(result)
+  SVC -> DB: 9. findUnique Payment WHERE providerOrderId = result.providerOrderId
+  
+  alt Giao dịch không tồn tại hoặc source != 'ZALOPAY_SANDBOX'
+    SVC --> API: 10. Ném lỗi 400 Bad Request
+    API --> ZP: 11. HTTP 200 { return_code: -1, return_message: 'Invalid callback' }
+  else Giao dịch hợp lệ
+    SVC -> DB: 12. BEGIN Transaction; SELECT id FROM orders WHERE id = orderId FOR UPDATE
+    SVC -> DB: 13. Đọc payment và order trong transaction
+    
+    alt Giao dịch đã ghi nhận SUCCESS trước đó (Idempotent Callback)
+      alt transactionId và amount hoàn toàn trùng khớp
+        SVC -> DB: 14. Giữ nguyên trạng thái (Không thay đổi đơn)
+      else Dữ liệu kết quả khác với giao dịch đã ghi nhận
+        SVC -> DB: 15. UPDATE Payment SET reviewReason = 'Nhận kết quả ZaloPay khác...'
+      end
+    else Giao dịch đang PENDING (Xử lý kết quả mới)
+      SVC -> DB: 16. Kiểm tra duplicate transactionId và đối soát số tiền
+      alt Số tiền không khớp (amount != order.finalAmount) HOẶC đơn không chờ
+        SVC -> DB: 17. UPDATE Payment (status='SUCCESS', reviewReason='Số tiền ZaloPay không khớp...')
+        note over SVC, DB: Giữ nguyên trạng thái đơn hàng; ghi reviewReason để quản trị viên đối soát thủ công
+      else Đối soát thành công (Khớp 100%)
+        SVC -> DB: 18. UPDATE Payment (status='SUCCESS', providerAmount=amount, providerTransactionId=transactionId)
+        opt Đơn hàng đang ở PAYMENT_FAILED (Callback đến trễ)
+          SVC -> ORD: 19. transition(orderId, 'PENDING', 'ZaloPay late confirmation')
+        end
+        SVC -> ORD: 20. transition(orderId, 'PAID', 'ZaloPay Sandbox success')
+        ORD -> DB: 21. UPDATE orders SET status='PAID', paidAt=now()
+        ORD -> DB: 22. Tích điểm Loyalty (+points cho User, tạo LoyaltyTransaction)
+      end
+    end
+    
+    SVC -> DB: 23. COMMIT Transaction
+    SVC --> API: 24. { return_code: 1, return_message: 'success' }
+    API --> ZP: 25. HTTP 200 { return_code: 1, return_message: 'success' }
+  end
+end
+@enduml

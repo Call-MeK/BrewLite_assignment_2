@@ -1,106 +1,78 @@
-# Order State Machine
+# Order State Machine – BrewLite
 
-> Feature: Order | Owner: Vo Thi Thuy | Phiên bản: v1.1 (Aligned with Design Decisions D1, D6, D9)
+> Feature: Order | Nguồn đúng trong mã nguồn: [`apps/api/src/modules/orders/order-state.ts`](../../apps/api/src/modules/orders/order-state.ts) và [`orders.service.ts`](../../apps/api/src/modules/orders/orders.service.ts)
+>
+> Sơ đồ PlantUML: [state-machine-order.svg](../diagrams/state-machine-order.svg) ([state-machine-order.puml](../diagrams/state-machine-order.puml))
 
-## 1. Quyết định thiết kế
+---
 
-| # | Quyết định | Trạng thái & Chi tiết |
-|---|---|---|
-| 1 | Tách hai bước: `POST /orders` tạo đơn ở trạng thái `PENDING`; `POST /payments` xử lý thanh toán và cập nhật trạng thái đơn | **Đã chốt (D1):** Tách biệt tạo đơn và thanh toán. `OrderService.transition` là nơi duy nhất cập nhật `Order.status`. |
-| 2 | Giữ tồn kho khi tạo đơn trong transaction; cập nhật tồn kho bằng Optimistic Locking | **Đã chốt (D3):** Trừ kho Product dùng Optimistic Locking (`version`), trừ kho Topping dùng điều kiện `stock >= qty`. |
-| 3 | Cho phép `PAYMENT_FAILED → PENDING` để thử thanh toán lại | **Đã chốt (D1):** Không giới hạn số lần thử lại; gỡ bỏ quy định tối đa 3 lần và 15 phút. Mỗi lần thử dùng `Idempotency-Key` mới. |
-| 4 | Cho phép hủy đơn từ `PENDING` và `PAYMENT_FAILED` qua endpoint; giữ `PAID → CANCELLED` ở mức State Machine | **Đã chốt (D6):** Khách hàng hủy đơn qua `POST /orders/:id/cancel` (chỉ từ `PENDING` hoặc `PAYMENT_FAILED`). Hoàn tồn kho trong cùng transaction. `PAID → CANCELLED` được giữ trong State Machine theo đề bài PDF nhưng ngoài phạm vi MVP (không làm UI/endpoint/hoàn tiền). |
-| 5 | Không dùng scheduler tự động hết hạn đơn hàng trong MVP | **Đã chốt (D6):** Gỡ bỏ scheduler/cron-job 15 phút và trường `expiresAt`. Đơn bỏ dở giữ tồn kho cho đến khi hủy thủ công. |
-| 6 | Cộng điểm loyalty tự động khi đơn chuyển sang `PAID` | **Đã chốt (D9):** Tỷ lệ 1 điểm / 1.000đ `finalAmount` (floor). Thực hiện trong cùng transaction với transition sang `PAID`. |
-| 7 | Chốt số tiền server-side khi tạo đơn | **Đã chốt (D7):** Backend tính `totalAmount`, `discountAmount`, `finalAmount`. Payment sử dụng `finalAmount` lưu trong DB. |
+## 1. Quy tắc thiết kế
+
+1. **Tách tạo đơn và thanh toán:** `POST /api/v1/orders` tạo đơn mới ở trạng thái `PENDING` (trừ kho nguyên liệu theo công thức BOM và chụp định lượng vào `order_ingredients`). Thanh toán được xử lý riêng tại `POST /api/v1/payments/zalopay`.
+2. **Một đường chuyển trạng thái duy nhất:** Mọi cập nhật trạng thái đơn đều đi qua `OrderService.transition()` và hàm kiểm tra `assertOrderTransition(from, to)`. Mọi chuyển tiếp không hợp lệ bị chặn với `409 Conflict`.
+3. **Optimistic Locking:** Câu lệnh cập nhật trạng thái kiểm tra `WHERE id = :orderId AND status = :fromStatus AND version = :version` và tăng `version + 1` để hai request đồng thời không ghi đè nhau.
+4. **Thử lại thanh toán không giới hạn:** Khi giao dịch thất bại (`PENDING → PAYMENT_FAILED`), tồn kho và giỏ hàng được giữ lại; khách hàng có thể thử lại (`PAYMENT_FAILED → PENDING`) bằng `Idempotency-Key` mới.
+5. **Hủy đơn & Hoàn kho theo snapshot:** Khách hàng hoặc Admin có thể hủy đơn khi đơn ở `PENDING` hoặc `PAYMENT_FAILED` (`POST /api/v1/orders/:id/cancel`), hoàn nguyên liệu dựa trên bảng snapshot `OrderIngredient`, hoàn kho topping và hoàn điểm loyalty đã chi (`REFUNDED`).
+6. **Tự động hủy đơn quá hạn 15 phút:** Tác vụ nền `@Cron(CronExpression.EVERY_MINUTE)` (`handleExpiredPendingOrders`) định kỳ mỗi phút quét các đơn `PENDING` tạo quá 15 phút và tự động hủy + hoàn kho/điểm tương tự hủy thủ công.
+7. **Nhánh `PAID → CANCELLED`:** Có trong `assertOrderTransition` theo đặc tả State Machine (khi hủy đơn đã thanh toán hoặc IPN đến sau khi hủy, đơn được đánh dấu `refundStatus = MANUAL_REQUIRED` để đối soát hoàn tiền thủ công); không có endpoint khách hàng hủy trực tiếp đơn `PAID`.
+
+---
 
 ## 2. Sơ đồ trạng thái (State Diagram)
 
-Sơ đồ phản ánh chính xác 9 chuyển tiếp hợp lệ giữa các trạng thái + 1 bước khởi tạo theo đề bài gốc (trang 8 PDF `BrewLite-CongNghePhanMem.pdf`):
+![Order State Machine](../diagrams/state-machine-order.svg)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING : Tạo đơn thành công
+    [*] --> PENDING : Khách tạo đơn (trừ kho BOM)
 
-    PENDING --> PAID : Thanh toán thành công (D1)
-    PENDING --> PAYMENT_FAILED : Thanh toán thất bại / Timeout (D1)
+    PENDING --> PAID : Callback / Sync thành công (cộng điểm)
+    PENDING --> PAYMENT_FAILED : Thanh toán lỗi / hủy tại cổng
+    PENDING --> CANCELLED : Khách hủy hoặc Cronjob quá 15 phút
 
-    PAYMENT_FAILED --> PENDING : Thử thanh toán lại (D1)
-
-    PENDING --> CANCELLED : Khách hủy qua POST /orders/:id/cancel (D6)
-    PAYMENT_FAILED --> CANCELLED : Khách hủy qua POST /orders/:id/cancel (D6)
+    PAYMENT_FAILED --> PENDING : Thử thanh toán lại (key mới)
+    PAYMENT_FAILED --> CANCELLED : Khách hủy đơn
 
     PAID --> PREPARING : Barista nhận đơn
-    PAID --> CANCELLED : Hủy ở mức state machine (ngoài phạm vi MVP) (D6)
+    PAID --> CANCELLED : Hủy mức State Machine (MANUAL_REQUIRED)
 
     PREPARING --> READY : Pha chế hoàn tất
-    READY --> COMPLETED : Giao đơn cho khách
+    READY --> COMPLETED : Giao đồ uống cho khách
 
     COMPLETED --> [*]
     CANCELLED --> [*]
 ```
 
-**Trạng thái kết thúc:** `COMPLETED`, `CANCELLED`.
+---
 
-## 3. Danh sách trạng thái
+## 3. Danh sách 7 trạng thái
 
 | Trạng thái | Ý nghĩa | Trạng thái kết thúc? |
 |---|---|---|
-| `PENDING` | Đơn hàng đã được tạo thành công và đang chờ thanh toán. | Không |
-| `PAYMENT_FAILED` | Lần thanh toán gần nhất thất bại. Khách hàng có thể thử lại không giới hạn hoặc hủy đơn. | Không |
-| `PAID` | Đơn hàng đã thanh toán thành công, chờ được tiếp nhận để pha chế. | Không |
-| `PREPARING` | Barista đang pha chế đơn hàng. | Không |
-| `READY` | Đơn hàng đã pha chế xong, chờ khách nhận. | Không |
-| `COMPLETED` | Đơn hàng đã được giao cho khách và hoàn tất quy trình. | Có |
-| `CANCELLED` | Đơn hàng đã bị hủy. | Có |
+| `PENDING` | Đơn vừa được tạo, đang chờ thanh toán (đã giữ nguyên liệu BOM) | Không |
+| `PAYMENT_FAILED` | Lần thanh toán gần nhất thất bại/bị hủy; có thể thử lại hoặc hủy đơn | Không |
+| `PAID` | Đã thanh toán thành công qua ZaloPay Sandbox, chờ Barista tiếp nhận | Không |
+| `PREPARING` | Barista đang pha chế; không còn được phép hủy từ phía khách | Không |
+| `READY` | Đã pha chế xong, chờ khách nhận tại quầy | Không |
+| `COMPLETED` | Đã giao cho khách và hoàn tất vòng đời đơn hàng | **Có** |
+| `CANCELLED` | Đơn đã bị hủy (chủ động hoặc quá hạn 15 phút), đã hoàn kho/điểm | **Có** |
 
-## 4. Bảng chuyển tiếp hợp lệ (Transition Table - 9 chuyển tiếp giữa các trạng thái + 1 bước khởi tạo)
+---
 
-Hệ thống cài đặt hàm `assertTransition(from, to)` để kiểm tra tính hợp lệ trước khi cập nhật. Có 9 chuyển tiếp hợp lệ giữa các trạng thái (T2–T10) và 1 bước khởi tạo đơn hàng ban đầu (T1):
+## 4. Bảng 9 chuyển tiếp hợp lệ (`assertOrderTransition`)
 
-| # | Từ | Sang | Sự kiện | Tác nhân | Tác động phụ thực thi trong transaction |
-|---|---|---|---|---|---|
-| **T1** | (start) | `PENDING` | Tạo đơn thành công | Khách hàng | Validate DTO, tính giá server-side, trừ/giữ tồn kho (Product optimistic lock + Topping conditional), tạo Order và OrderItems. |
-| **T2** | `PENDING` | `PAID` | Thanh toán thành công | Cổng thanh toán / System | Ghi nhận thanh toán `SUCCESS`, cập nhật `paidAt = now()`, cộng điểm loyalty (`Order.pointsEarned`, `User.loyaltyPoints`, tạo `LoyaltyTransaction` EARNED). |
-| **T3** | `PENDING` | `PAYMENT_FAILED` | Thanh toán thất bại hoặc timeout | Cổng thanh toán / System | Ghi nhận Payment `FAILED`, lưu `failureReason`. Giữ nguyên tồn kho và giỏ hàng client để khách thử lại. |
-| **T4** | `PENDING` | `CANCELLED` | Khách hủy đơn | Khách hàng (`POST /orders/:id/cancel`) | Hoàn lại tồn kho cho Product và Topping; ghi `OrderStatusHistory`. |
-| **T5** | `PAYMENT_FAILED` | `PENDING` | Thử thanh toán lại | Khách hàng | Khách bấm "Thử lại", hệ thống chuyển về `PENDING` để nhận thanh toán với `Idempotency-Key` mới. |
-| **T6** | `PAYMENT_FAILED` | `CANCELLED` | Khách hủy đơn | Khách hàng (`POST /orders/:id/cancel`) | Hoàn lại tồn kho cho Product và Topping; ghi `OrderStatusHistory`. |
-| **T7** | `PAID` | `PREPARING` | Tiếp nhận đơn để pha chế | Barista / Quản lý | Cập nhật trạng thái đơn sang pha chế. |
-| **T8** | `PAID` | `CANCELLED` | Hủy đơn đã thanh toán | State Machine / Service | **Chỉ tồn tại trong State Machine/Service** (chuẩn hóa theo PDF đề bài). Ngoài phạm vi MVP: không có endpoint/UI, không hỗ trợ hoàn tiền tự động. |
-| **T9** | `PREPARING` | `READY` | Pha chế hoàn tất | Barista / Quản lý | Cập nhật trạng thái thông báo khách nhận đồ uống. |
-| **T10** | `READY` | `COMPLETED` | Giao đơn cho khách | Barista / Quản lý | Hoàn tất đơn hàng. |
+| # | Từ (`fromStatus`) | Sang (`toStatus`) | Tác nhân / Sự kiện kích hoạt | Tác động phụ trong Transaction |
+|---|---|---|---|---|
+| **0** | `(start)` | `PENDING` | Khách hàng (`POST /orders`) | Validate DTO, tính giá server, trừ kho BOM (`OrderIngredient`) + topping, tạo `Order`, ghi `OrderStatusHistory` (`fromStatus = null`) |
+| **1** | `PENDING` | `PAID` | ZaloPay Callback / `sync` | Cập nhật `Payment → SUCCESS`, ghi `paidAt`, cộng điểm `floor(finalAmount / 1000)` (`LoyaltyTransaction.EARNED`) |
+| **2** | `PENDING` | `PAYMENT_FAILED` | ZaloPay từ chối / khách hủy tại cổng | Ghi `Payment → FAILED`, giữ tồn kho & giỏ để thử lại |
+| **3** | `PENDING` | `CANCELLED` | Khách hủy / Admin / Cron 15 phút | Hoàn nguyên liệu theo `OrderIngredient`, hoàn topping, hoàn điểm `SPENT` (`REFUNDED`) |
+| **4** | `PAYMENT_FAILED` | `PENDING` | Khách chọn “Thử lại thanh toán” | Cho phép tạo `Payment` mới với `Idempotency-Key` mới |
+| **5** | `PAYMENT_FAILED` | `CANCELLED` | Khách hủy đơn / Admin | Hoàn nguyên liệu theo `OrderIngredient`, hoàn topping, hoàn điểm `SPENT` (`REFUNDED`) |
+| **6** | `PAID` | `PREPARING` | Admin / Barista (`PATCH /admin/orders/:id/status`) | Chuyển sang trạng thái đang pha chế |
+| **7** | `PAID` | `CANCELLED` | State Machine / Đối soát | Đánh dấu `refundStatus = MANUAL_REQUIRED`, hoàn kho & thu hồi điểm (`REVERSED` nếu có) |
+| **8** | `PREPARING` | `READY` | Admin / Barista (`PATCH /admin/orders/:id/status`) | Hoàn tất pha chế, sẵn sàng giao món |
+| **9** | `READY` | `COMPLETED` | Admin / Barista (`PATCH /admin/orders/:id/status`) | Hoàn tất đơn hàng |
 
-### Quy tắc chuyển trạng thái
-- Mọi chuyển tiếp ngoài 9 chuyển tiếp giữa các trạng thái trên đều bị chặn bởi `assertTransition` và ném lỗi `409 Conflict`.
-- `COMPLETED` và `CANCELLED` là trạng thái kết thúc, không có bất kỳ chuyển tiếp nào đi tiếp.
-
-## 5. State Rules & Cơ chế thực thi
-
-1. **Một luồng chuyển trạng thái duy nhất:** Mọi cập nhật trạng thái đơn hàng bắt buộc phải đi qua hàm `OrderService.transition(orderId, to)`. Các module khác (kể cả Payment) **tuyệt đối không tự cập nhật trực tiếp `Order.status`**.
-2. **Cập nhật có điều kiện và chống xung đột (Conditional update):** Khi chuyển trạng thái, câu lệnh cập nhật phải kèm điều kiện:
-   ```sql
-   WHERE id = :orderId AND status = :fromStatus AND version = :version
-   ```
-   Nếu cập nhật trả về 0 bản ghi, hệ thống ném `409 Conflict`.
-3. **Ghi lịch sử trạng thái:** Mỗi lần gọi `OrderService.transition`, một bản ghi `OrderStatusHistory` phải được tạo trong cùng transaction.
-4. **Quy tắc cộng điểm thưởng Loyalty (D9):** Khi chuyển trạng thái sang `PAID` (chuyển tiếp T2):
-   - Tính điểm: `points = Math.floor(finalAmount / 1000)`.
-   - Cập nhật `Order.pointsEarned = points`, `User.loyaltyPoints = User.loyaltyPoints + points`.
-   - Tạo bản ghi `LoyaltyTransaction` loại `EARNED` với `orderId`. Đảm bảo tính idempotent: chỉ tạo đúng 1 giao dịch tích điểm cho mỗi `orderId`.
-   - Không cộng điểm cho các trạng thái `PAYMENT_FAILED` hoặc `CANCELLED`.
-5. **Giới hạn đã biết (Known Limitations - D6):** 
-   - MVP không cài đặt scheduler tự động hủy đơn sau 15 phút.
-   - Các đơn hàng ở `PENDING` hoặc `PAYMENT_FAILED` nếu khách hàng không tiếp tục sẽ tiếp tục giữ tồn kho cho đến khi được hủy thủ công bằng `POST /orders/:id/cancel`.
-
-## 6. Điểm cần xử lý (Open Item)
-
-- **Lệch schema tại `OrderStatusHistory.fromStatus`:**
-  - Trong `schema.prisma`, trường `fromStatus OrderStatus` là bắt buộc (không nullable).
-  - Tuy nhiên, khi tạo đơn hàng mới (`(start) → PENDING`), trạng thái ban đầu chưa có trạng thái trước (`fromStatus: null`).
-  - **Đề xuất giải pháp:** Giữ nguyên schema hiện tại trong tài liệu này; Backend Owner sẽ tạo một migration riêng để sửa trường này thành nullable (`fromStatus OrderStatus?`). Không sửa schema trong nhánh tài liệu.
-
-## 7. Lịch sử thay đổi
-- v1.0 (2026-10-09): Khởi tạo tài liệu Order State Machine.
-- v1.1 – áp dụng quyết định D1, D6, D9 (ngày 2026-10-16).
-
+- Mọi lần chuyển trạng thái đều ghi thêm một bản ghi vào `order_status_history` (`fromStatus` là nullable `OrderStatus?`, cho phép `null` ở bước khởi tạo `PENDING`).
+- Mọi chuyển tiếp ngoài 9 cạnh trên (ví dụ `PENDING → COMPLETED` hay chuyển tiếp từ `COMPLETED`/`CANCELLED`) đều bị từ chối với `409 Conflict`.

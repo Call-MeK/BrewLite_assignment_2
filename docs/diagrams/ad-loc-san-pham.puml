@@ -1,0 +1,41 @@
+@startuml
+title Activity - UC2.2: Lọc sản phẩm theo danh mục
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor black
+skinparam activity {
+    BackgroundColor white
+    BorderColor black
+    DiamondBackgroundColor white
+    DiamondBorderColor black
+    FontColor black
+}
+
+|Khách hàng|
+start
+:Chọn danh mục muốn xem;
+
+|Giao diện Menu (MenuPage)|
+:Nhận danh mục được chọn;
+
+|products[] (state)|
+floating note right: Tiền điều kiện: products[] đã được nạp
+:Lấy sản phẩm thuộc danh mục;
+if (Danh sách sản phẩm) then (Có)
+    |Giao diện Menu (MenuPage)|
+    :Render grid sản phẩm\nthuộc danh mục đã chọn;
+    |Khách hàng|
+    stop
+else (Không)
+    |Giao diện Menu (MenuPage)|
+    :Trả lỗi;
+    |Khách hàng|
+    :Hiển thị thông báo:\n'Không tìm thấy món phù hợp.';
+    stop
+endif
+
+@enduml

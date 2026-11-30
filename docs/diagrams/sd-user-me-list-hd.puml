@@ -1,0 +1,46 @@
+@startuml
+title BrewLite - Vai trò bản thân và danh sách người dùng (UM01-UM04)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Người dùng /\nQuản trị viên" as Actor
+participant "Frontend" as FE
+participant "Users API\n/ Guards" as API
+participant "UsersService" as SVC
+database "Database" as DB
+
+alt Người dùng đã đăng nhập xem vai trò bản thân
+  Actor -> FE: 1. Yêu cầu thông tin quyền hiện tại
+  FE -> API: 2. GET /admin/users/me + JWT
+  API -> SVC: 3. me(userId) sau JwtAuthGuard
+  SVC -> DB: 4. findUnique: id, role
+  DB --> SVC: 5. Người dùng hoặc không tồn tại
+  DB --> API: 6. ID + vai trò hiệu lực; 404 nếu không tồn tại
+else Quản trị viên quản lý danh sách
+  Actor -> FE: 7. Nhập tên/email; chọn role, page, limit
+  FE -> API: 8. GET /admin/users?search&role&page&limit
+  API -> DB: 9. JWT + AdminGuard: kiểm tra vai trò hiện tại
+  alt Không có quyền ADMIN
+    API --> Actor: 10. 403 Forbidden
+  else ADMIN và tham số hợp lệ
+    API -> SVC: 11. list(query)
+    SVC -> DB: 12. Transaction RepeatableRead: findMany + count
+    DB --> SVC: 13. Người dùng, số đơn và tổng số bản ghi
+    DB --> API: 14. items + pagination; ảnh xạ vai trò hiệu lực
+    API --> Actor: 15. Hiển thị danh sách và phân trang
+  end
+end
+@enduml

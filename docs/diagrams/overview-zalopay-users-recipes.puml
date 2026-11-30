@@ -1,0 +1,73 @@
+@startuml
+title TỔNG QUAN: BrewLite · ZaloPay Sandbox / Quản lý người dùng / Công thức định lượng
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  ArrowColor #333333
+}
+skinparam database {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam package {
+  BackgroundColor #FAFAFA
+  BorderColor #333333
+}
+skinparam note {
+  BackgroundColor #F7F7F7
+  BorderColor #CCCCCC
+}
+
+actor "Khách hàng\n(chủ đơn)" as KH
+actor "Quản trị viên\n(ADMIN)" as AD
+actor "Người dùng\nđã đăng nhập" as USER
+actor "ZaloPay\nSandbox" as ZP
+
+KH --|> USER
+AD --|> USER
+
+package "BrewLite" {
+
+  component "Frontend\n(Next.js)" as FE
+
+  package "Backend API (NestJS)" {
+    component "ZaloPay Sandbox\nModule" as ZPM
+    component "User Management\nModule" as UM
+    component "Recipe Management\nModule" as RM
+  }
+
+  database "PostgreSQL\n(Prisma)" as DB
+
+}
+
+USER --> FE : JWT · xem ID và vai trò
+KH --> FE : Thanh toán thử nghiệm;\nxem / đồng bộ giao dịch của mình
+AD --> FE : Quản lý người dùng, nguyên liệu,\ncông thức; xem / đồng bộ giao dịch
+
+FE --> ZPM : /payments/zalopay
+FE --> UM : /users, /auth
+FE --> RM : /ingredients, /products
+
+ZPM --> DB
+UM --> DB
+RM --> DB
+
+ZPM <--> ZP : create / query\ncallback (xác minh MAC)
+
+note bottom of FE
+  Tiền điều kiện: có JWT hợp lệ cho các API cần đăng nhập;
+  API quản trị kiểm tra ADMIN. Callback xác minh chữ ký MAC thay cho JWT.
+  Thanh toán sandbox hỗ trợ lựa chọn ví ZaloPay và thẻ nội địa trên giao diện.
+  Các quyền được mô tả theo backend.
+end note
+
+@enduml

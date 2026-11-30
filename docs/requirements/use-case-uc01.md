@@ -1,139 +1,106 @@
-# Use Case UC-01: Đặt và thanh toán đơn hàng
+# Use Case UC-ORD-01 (UC-01): Đặt đơn hàng, thanh toán ZaloPay và Hủy đơn
 
-> Feature: Order + Payment | Phiên bản: v2.0 | Cập nhật: 16/11/2026
+> Feature: Order + Payment | Mã báo cáo: `UC-ORD-01` (SRS `FR-05`, `FR-07`, `FR-08`, `FR-09`, `FR-10`)
 >
-> Bản v1.x chỉ mô tả *tạo đơn*. Bản v2.0 gộp thêm nhánh thanh toán ZaloPay Sandbox để khớp
-> với Task 1.3 của báo cáo Assignment 2 và với mã nguồn hiện tại
-> (`apps/api/src/modules/orders/`, `apps/api/src/modules/payments/`).
+> Sơ đồ liên quan:
+> - Use Case: [uc-order.svg](../diagrams/uc-order.svg) ([uc-order.puml](../diagrams/uc-order.puml))
+> - Sequence Checkout (5 lifeline): [sequence-checkout.svg](../diagrams/sequence-checkout.svg) ([sequence-checkout.puml](../diagrams/sequence-checkout.puml))
+> - Activity End-to-End: [activity-end-to-end.svg](../diagrams/activity-end-to-end.svg) ([activity-end-to-end.puml](../diagrams/activity-end-to-end.puml))
+> - State Machine: [state-machine-order.svg](../diagrams/state-machine-order.svg) ([state-machine.md](../order/state-machine.md))
+
+---
 
 ## 1. Thông tin chung
 
 | Mục | Nội dung |
 |---|---|
-| ID | UC-01 |
-| Tên | Đặt và thanh toán đơn hàng |
-| Actor chính | Khách hàng (`CUSTOMER` có Bearer JWT hợp lệ) |
-| Actor phụ | ZaloPay Sandbox; Hệ thống (cron hủy đơn quá hạn); PostgreSQL, NestJS API |
-| Mô tả | Khách xác nhận giỏ hàng, áp voucher/điểm, hệ thống tạo đơn `PENDING` trong transaction và khởi tạo giao dịch ZaloPay. Khi callback hoặc truy vấn trả về thành công, đơn chuyển `PAID`, điểm loyalty được cộng đúng một lần. |
-| Trigger | Khách nhấn “Tiến hành thanh toán” từ màn hình giỏ hàng. |
-| Phạm vi | Từ lúc khách xác nhận thanh toán đến khi đơn đạt `PAID` hoặc `CANCELLED`. Hoàn tiền thật nằm ngoài phạm vi. |
+| **Mã ca sử dụng** | `UC-ORD-01` (UC-01 – Tích hợp luồng Đặt đơn, Thanh toán và Hủy đơn) |
+| **Tên ca sử dụng** | Đặt đơn hàng mới, thanh toán ZaloPay Sandbox và hủy đơn hàng |
+| **Tác nhân chính** | Khách hàng (`CUSTOMER` sở hữu Bearer JWT hợp lệ) |
+| **Tác nhân phụ** | Nhân viên quầy (`ADMIN`/Barista), ZaloPay Sandbox, Cronjob hệ thống (`OrderCleanup`) |
+| **Mục tiêu** | Khách đặt mua thành công đồ uống từ giỏ hàng; hệ thống tính giá server-side, trừ kho nguyên liệu theo định lượng (BOM) trong transaction, thanh toán idempotent qua ZaloPay Sandbox và hỗ trợ hủy đơn/hoàn kho an toàn khi chưa pha chế. |
+| **Trigger** | Khách nhấn “Tiến hành đặt hàng” từ màn hình giỏ hàng (`/cart`). |
 
-## 2. Pre-condition
+---
 
-1. Khách đã đăng nhập; request có `Authorization: Bearer <JWT>` hợp lệ.
-2. Giỏ hàng có ít nhất một dòng hợp lệ; mỗi dòng có `productId`, `size`, `quantity` (1–99) và tối đa 3 `toppingIds` không trùng.
-3. Sản phẩm và topping tồn tại, đang khả dụng.
-4. Nguyên liệu theo công thức (`RecipeIngredient`) của mọi dòng còn đủ tồn kho cho size đã chọn.
-5. Nếu dùng điểm: số điểm là bội số của 10 và không vượt số điểm hiện có.
-6. Nếu dùng voucher: mã tồn tại, còn hiệu lực, đơn đạt `minOrderAmount`.
+## 2. Tiền điều kiện & Hậu điều kiện
 
-## 3. Post-condition
+### Tiền điều kiện (Pre-conditions)
+1. Khách hàng đã đăng nhập và sở hữu JWT hợp lệ (`FR-04`).
+2. Giỏ hàng có tối thiểu 1 món; mỗi món có `productId`, `size` (`S`/`M`/`L`), `quantity` (`1–99`) và tối đa 3 `toppingIds` không trùng.
+3. Sản phẩm và topping tồn tại, đang mở bán; kho nguyên liệu đáp ứng đủ định lượng BOM cho size đã chọn.
+4. Nếu dùng điểm loyalty: số điểm là bội số của `10` và không vượt quá số điểm hiện có của user (`10 điểm = 1.000đ`).
+5. Nếu dùng voucher: mã tồn tại, đang kích hoạt, còn hạn sử dụng và đơn đạt `minOrderAmount`.
 
-**Thành công**
+### Hậu điều kiện (Post-conditions)
+- **Thành công:**
+  - Tạo bản ghi `Order` trạng thái `PENDING` (chỉ chuyển `PAID` sau khi callback IPN hoặc lệnh `sync` xác thực HMAC thành công với ZaloPay), kèm `OrderItem`, `OrderItemTopping`, `OrderStatusHistory` và ảnh chụp định lượng `OrderIngredient`.
+  - Toàn bộ tiền (`totalAmount`, `discountAmount`, `finalAmount`) do backend tính từ PostgreSQL.
+  - Có bản ghi `Payment` (`source = ZALOPAY_SANDBOX`, `app_trans_id` / `providerOrderId` duy nhất).
+  - Khi đạt `PAID`: ghi `paidAt`, cộng điểm `floor(finalAmount / 1000)` qua `LoyaltyTransaction` (`EARNED`) đúng một lần, xóa giỏ hàng và `pendingOrderId` phía client.
+- **Thất bại / Hủy:**
+  - Nếu lỗi trước khi tạo đơn: transaction rollback toàn bộ, giữ nguyên kho và giỏ hàng.
+  - Nếu thanh toán thất bại: đơn chuyển `PAYMENT_FAILED`, giữ tồn kho & giỏ để khách thử lại với `Idempotency-Key` mới.
+  - Nếu khách hủy hoặc cron quá 15 phút: đơn chuyển `CANCELLED`, hoàn tồn kho theo snapshot `OrderIngredient` + hoàn kho topping + hoàn điểm đã dùng (`REFUNDED`).
 
-- Có bản ghi `Order` trạng thái `PENDING` (sau đó `PAID`), các `OrderItem`, `OrderItemTopping` và `OrderStatusHistory`.
-- Tiền do server tính: `subtotal`, `discountAmount`, `pointsUsed`, `totalAmount`, `finalAmount`.
-- Nguyên liệu bị trừ theo công thức kèm ảnh chụp định lượng (`OrderIngredient`); `Ingredient.version` tăng.
-- Có đúng một bản ghi `Payment` cho đơn; `appTransId` là duy nhất.
-- Khi `PAID`: cộng điểm `floor(finalAmount / 1000)`, ghi `LoyaltyTransaction` loại `EARNED`, xóa giỏ hàng và `pendingOrderId`.
+---
 
-**Thất bại**
-
-- Transaction rollback; không có đơn hoặc thay đổi tồn kho dở dang.
-- Giỏ hàng và `pendingOrderId` được giữ nguyên để khách thử lại.
-- Thanh toán thất bại: đơn `PAYMENT_FAILED`, giữ tồn kho cho lần thử lại; khách hủy thì hoàn kho và hoàn điểm đã giữ.
-
-## 4. Main flow
+## 3. Luồng sự kiện chính (Main Flow)
 
 | Bước | Tác nhân | Hành động |
 |---|---|---|
-| 1 | Khách hàng | Kiểm tra giỏ và nhấn “Tiến hành thanh toán”. |
-| 2 | Next.js UI | Nếu chưa có phiên hợp lệ: lưu giỏ cục bộ và chuyển `/login?next=/checkout` (xem A1). Nếu đã đăng nhập: hiển thị điểm hiện có, ô voucher và tổng tiền dự kiến. |
-| 3 | Khách hàng | Chọn số điểm muốn dùng, nhập voucher (tùy chọn) và nhấn “Đặt hàng và thanh toán”. |
-| 4 | Next.js UI | Gửi `POST /api/v1/orders` với `items[]`, `promotionCode?`, `pointsUsed?`. |
-| 5 | NestJS API | `JwtAuthGuard` lấy `userId = req.user.sub`; `ValidationPipe` kiểm tra `CreateOrderDto` (không nhận `userId` từ body). |
-| 6 | NestJS API | Mở transaction `SERIALIZABLE`: đọc `Product`, `RecipeIngredient`, `Ingredient`, `Promotion`, `User`; tính lại toàn bộ tiền; kiểm tra voucher và hạn mức điểm. |
-| 7 | NestJS API | Trừ kho có điều kiện: `UPDATE ingredients SET stock = stock - qty, version = version + 1 WHERE id = ... AND version = ... AND stock >= qty`. Lệch `version` hoặc thiếu hàng → `409 Conflict`, rollback. |
-| 8 | NestJS API | Tạo `Order` (`PENDING`), `OrderItem`, `OrderIngredient` (ảnh chụp định lượng), `OrderStatusHistory` (`null → PENDING`); commit. |
-| 9 | Next.js UI | Nhận `201 Created` (`orderId`, `totalAmount`, `status = PENDING`), lưu `pendingOrderId`, **không** xóa giỏ. |
-| 10 | Khách hàng | Chọn ví ZaloPay và nhấn “Tạo thanh toán ZaloPay Sandbox”. |
-| 11 | NestJS API | Kiểm tra quyền sở hữu đơn và trạng thái hợp lệ; sinh `app_trans_id`, ký HMAC-SHA256 bằng `key1`; gọi `/v2/create`. |
-| 12 | ZaloPay Sandbox | Tạo giao dịch, trả `order_url` (`openinapp`). |
-| 13 | NestJS API | Lưu `Payment` trạng thái `PENDING` gắn `orderId` + `appTransId` (UNIQUE); trả URL cho UI. |
-| 14 | Khách hàng | Thanh toán trên giao diện ZaloPay Sandbox. |
-| 15 | ZaloPay Sandbox | Gửi `POST /api/v1/payments/zalopay/callback` kèm `data` và `mac`. |
-| 16 | NestJS API | Xác thực `mac` bằng `crypto.timingSafeEqual`; kiểm tra idempotency theo `appTransId`. |
-| 17 | NestJS API | Trong một transaction: `Payment → SUCCESS`, `Order → PAID`, ghi `OrderStatusHistory`, cộng điểm (`EARNED`). Trả `return_code = 1`. |
-| 18 | Next.js UI | Polling 15 giây hoặc nút “Kiểm tra kết quả” gọi `GET /orders/:id`, thấy `PAID` thì xóa giỏ và hiển thị xác nhận. |
-| 19 | Khách hàng | Theo dõi tiến trình pha chế và nhận món tại quầy. |
+| 1 | Khách hàng | Mở trang Giỏ hàng (`/cart`), rà soát danh sách món, size, topping, số lượng và tổng tiền tạm tính. |
+| 2 | Khách hàng | Nhấn “Tiến hành đặt hàng” → chuyển sang `/checkout` (nếu chưa đăng nhập chuyển `/login?next=/checkout` và giữ giỏ). |
+| 3 | Khách hàng | Chọn số điểm tích lũy muốn dùng (bội số của 10), nhập mã giảm giá (nếu có) và nhấn “Đặt hàng và thanh toán”. |
+| 4 | Next.js UI | Kiểm tra `pendingOrderId` trong `localStorage` để tránh tạo trùng; gửi `POST /api/v1/orders` kèm `Authorization: Bearer <JWT>`. |
+| 5 | NestJS API | `JwtAuthGuard` xác thực JWT và trích xuất `req.user.sub`; `ValidationPipe` kiểm tra `CreateOrderDto`. |
+| 6 | NestJS API | Mở transaction ACID (`Serializable`): đọc sản phẩm, công thức BOM (`RecipeIngredient`), `Ingredient`, `Topping`, `Promotion`, `User`. |
+| 7 | NestJS API | Trừ kho từng nguyên liệu theo thứ tự ID tăng dần bằng atomic conditional update (`WHERE id = ? AND version = ? AND stock >= qty`, tăng `version + 1`); trừ kho topping có điều kiện. |
+| 8 | NestJS API | Tính giá đơn hàng từ bảng giá DB, áp voucher/điểm (nếu dùng điểm trừ `loyaltyPoints` và ghi `LoyaltyTransaction` `SPENT`). |
+| 9 | NestJS API | Tạo `Order` (`PENDING`), `OrderItem`, `OrderItemTopping`, snapshot `OrderIngredient`, `OrderStatusHistory` (`null → PENDING`); commit và trả `201 Created`. |
+| 10 | Next.js UI | Lưu `pendingOrderId`, giữ nguyên giỏ hàng và điều hướng sang `/orders/:id/payment`. |
+| 11 | Khách hàng | Chọn phương thức và nhấn “Tạo thanh toán ZaloPay Sandbox”; UI gửi `POST /api/v1/payments/zalopay` kèm header `Idempotency-Key`. |
+| 12 | NestJS API | Kiểm tra quyền chủ đơn, trạng thái hợp lệ và `Idempotency-Key`; tạo bản ghi `Payment` (`PENDING`, `ZALOPAY_SANDBOX`) trước khi gọi mạng; ký HMAC-SHA256 (`key1`) gọi ZaloPay `/v2/create` và trả `paymentUrl`. |
+| 13 | Khách hàng | Thanh toán trên cổng ZaloPay Sandbox. |
+| 14 | ZaloPay / UI | ZaloPay gửi `POST /api/v1/payments/zalopay/callback` (xác thực MAC bằng `timingSafeEqual`) hoặc UI polling mỗi 15s / bấm “Kiểm tra kết quả” gọi `POST /api/v1/payments/zalopay/:id/sync`. |
+| 15 | NestJS API | Trong transaction: `Payment → SUCCESS`, `Order → PAID` (`paidAt = now()`), cộng điểm `EARNED`, ghi `OrderStatusHistory`. UI xóa giỏ hàng và `pendingOrderId`. |
 
-## 5. Alternative / Exception flow
+---
 
-| Mã | Tại bước | Điều kiện | Xử lý | Kết quả |
-|---|---|---|---|---|
-| A1 | 2 | Chưa đăng nhập hoặc token hết hạn | Chuyển `/login?next=/checkout`, giữ giỏ; đăng nhập xong quay lại | Giỏ và ngữ cảnh thanh toán không mất |
-| A2 | 3 | Có voucher / dùng điểm | Backend kiểm tra hạn mức (10 điểm = 1.000đ), khấu trừ trước khi gọi ZaloPay | Tổng tiền giảm đúng, có ghi nhận `pointsUsed` |
-| A3 | 18 | Callback chưa về kịp | Khách nhấn “Kiểm tra kết quả” → API gọi Query API của ZaloPay và đồng bộ trạng thái | Đơn cập nhật đúng trạng thái thực tế |
-| E1 | 5 | Thiếu/sai JWT | Trả `401 Unauthorized` | Không tạo đơn; giữ giỏ |
-| E2 | 5–6 | DTO sai, `quantity` ngoài 1–99, size sai, topping trùng/quá 3 | Trả `400 Bad Request` kèm chi tiết validate | Không tạo đơn |
-| E3 | 6 | Sản phẩm không tồn tại/không khả dụng/chưa có công thức | Trả `400 Bad Request` | Không tạo đơn |
-| E4 | 7 | Hết nguyên liệu hoặc lệch `version` | Rollback transaction, trả `409 Conflict` | Không bán vượt kho; giữ giỏ |
-| E5 | 7 | Lỗi ghi cơ sở dữ liệu | Rollback toàn bộ transaction | Không để lại dữ liệu dở dang |
-| E6 | 16 | Callback lặp (giao dịch đã `SUCCESS`) | Không ghi lại; trả `return_code = 1` | Không tạo giao dịch/điểm trùng |
-| E7 | 16 | Chữ ký `mac` sai | Từ chối cập nhật; trả `return_code = -1` | Đơn không đổi trạng thái |
-| E8 | 14 | Khách hủy thanh toán hoặc quá hạn | Đơn `PAYMENT_FAILED`; khách có thể thử lại với `Idempotency-Key` mới hoặc hủy đơn | Thử lại không giới hạn |
-| E9 | 14 | Khách hủy đơn / cron phát hiện quá hạn | `CANCELLED`; hoàn nguyên liệu theo ảnh chụp và hoàn điểm đã giữ | Kho và điểm trở về đúng trạng thái |
+## 4. Luồng rẽ nhánh & Ngoại lệ (Alternative & Exception Flows)
 
-## 6. Business rules
+### Luồng rẽ nhánh (Alternative Flows)
+- **Alt-1 (Dùng voucher / điểm):** Tại bước 3 & 8, `PromotionsService` kiểm tra điều kiện mã và khấu trừ `discountAmount`; điểm dùng quy đổi `10 điểm = 1.000đ`.
+- **Alt-2 (Thanh toán thất bại / hủy tại cổng):** `sync` hoặc kết quả cổng ghi `Payment → FAILED` và `Order → PAYMENT_FAILED` (tồn kho vẫn được giữ chỗ). Khách bấm “Thử lại thanh toán” chuyển `PAYMENT_FAILED → PENDING` và tạo lượt `Payment` mới với `Idempotency-Key` mới.
+- **Alt-3 (Khách chủ động hủy đơn):** Khi đơn ở `PENDING` hoặc `PAYMENT_FAILED`, khách gọi `POST /api/v1/orders/:id/cancel`. Backend kiểm tra quyền chủ đơn, chuyển `CANCELLED`, đọc `OrderIngredient` hoàn kho nguyên liệu, hoàn topping và hoàn điểm `SPENT` (`REFUNDED`).
+- **Alt-4 (Cronjob tự động hủy quá 15 phút):** `@Cron(CronExpression.EVERY_MINUTE)` (`handleExpiredPendingOrders`) quét đơn `PENDING` tạo quá 15 phút, tự động gọi luồng hủy đơn chuyển `CANCELLED` và hoàn kho/điểm tương tự Alt-3.
 
-| ID | Quy tắc |
-|---|---|
-| BR-01 | Giá do **server** tính; không tin `finalAmount`, `discountAmount` hay `userId` do client gửi. |
-| BR-02 | Đơn mới luôn `PENDING`; client không chọn trạng thái. |
-| BR-03 | `userId` lấy từ `req.user.sub`; `CreateOrderDto` không có trường `userId`. |
-| BR-04 | Trừ kho trong transaction bằng optimistic lock (`version`) và điều kiện `stock >= qty`; mọi thay đổi rollback cùng nhau. |
-| BR-05 | Hủy đơn chỉ từ `PENDING`/`PAYMENT_FAILED` qua `POST /orders/:id/cancel`; hoàn kho trong cùng transaction. `PAID → CANCELLED` chỉ tồn tại ở mức state machine, ngoài phạm vi MVP. |
-| BR-06 | Mỗi đơn áp tối đa một voucher; `discountAmount` do `PromotionsService` tính. |
-| BR-07 | Mọi chuyển trạng thái đi qua `OrderService.transition` và `assertTransition`; sai luật trả `409`. |
-| BR-08 | `1 ≤ quantity ≤ 99`; tối đa 3 topping không trùng; điểm dùng là bội số của 10. |
-| BR-09 | `appTransId` là duy nhất; callback và `sync` đều idempotent, cộng điểm tối đa một lần mỗi đơn. |
-| BR-10 | Giỏ hàng chỉ bị xóa khi đơn đạt `PAID`; mọi lỗi trước đó giữ nguyên giỏ. |
+### Luồng ngoại lệ (Exception Flows)
+- **Exc-1 (`401 Unauthorized`):** JWT thiếu, hết hạn hoặc sai → từ chối request trước khi chạm giỏ/kho.
+- **Exc-2 (`400 Bad Request`):** DTO sai (giỏ rỗng, `quantity` ngoài `1–99`, size sai, topping trùng/quá 3) → `ValidationPipe` trả lỗi.
+- **Exc-3 (`409 Conflict` – Hết nguyên liệu / Race Condition):** Không đủ nguyên liệu (`stock < qty`) hoặc `version` thay đổi do request đồng thời → rollback toàn bộ transaction, trả `409 Conflict`, kho giữ nguyên vẹn.
+- **Exc-4 (`400 Bad Request` – Voucher / điểm không hợp lệ):** Mã hết hạn, chưa đạt `minOrderAmount` hoặc vượt điểm hiện có → từ chối tạo đơn.
+- **Exc-5 (Nhấn đúp đặt hàng / thanh toán):** Client chặn tạo đơn trùng bằng `pendingOrderId` trong `localStorage`; API thanh toán áp dụng `Idempotency-Key` (cùng key + cùng payload trả kết quả cũ; khác payload trả `409 Conflict`).
+- **Exc-6 (Callback lặp hoặc sai MAC):** Callback sai chữ ký `mac` trả `return_code = -1`, không đổi trạng thái; callback lặp cùng giao dịch đã `SUCCESS` trả `return_code = 1`, không cộng điểm lần hai.
+- **Exc-7 (`409 Conflict` – Hủy sau khi pha chế hoặc chuyển trạng thái sai):** Đơn đã `PREPARING`/`READY`/`COMPLETED`/`PAID` bị `assertOrderTransition` chặn khi hủy qua API khách hàng.
+- **Exc-8 (IPN thành công đến sau khi đơn `CANCELLED`):** Payment ghi `SUCCESS`, đơn giữ `CANCELLED`, đánh dấu `refundStatus = MANUAL_REQUIRED` để Admin đối soát hoàn tiền thủ công và không cộng điểm loyalty.
 
-## 7. Acceptance criteria
+---
 
-| ID | Given / When / Then |
-|---|---|
-| AC-01 | **Given** JWT hợp lệ, giỏ hợp lệ, đủ kho. **When** gửi `POST /orders`. **Then** `201`, đơn `PENDING`, tiền do server tính, response có `orderId`. |
-| AC-02 | **Given** thiếu/sai JWT. **When** gửi request. **Then** `401`, không tạo đơn. |
-| AC-03 | **Given** `quantity = 0/100` hoặc size sai. **When** gửi request. **Then** `400`, không tạo đơn. |
-| AC-04 | **Given** tồn kho chỉ đủ một phần. **When** hai request đồng thời. **Then** đúng một đơn `201`, đơn còn lại `409`, tồn kho không âm. |
-| AC-05 | **Given** callback gửi hai lần cùng `appTransId`. **When** API xử lý. **Then** chỉ một giao dịch `SUCCESS`, điểm chỉ cộng một lần, lần hai trả `return_code = 1`. |
-| AC-06 | **Given** `mac` sai. **When** callback tới. **Then** trả `return_code = -1`, đơn giữ nguyên trạng thái. |
-| AC-07 | **Given** khách hủy đơn `PENDING`. **When** gọi `POST /orders/:id/cancel`. **Then** đơn `CANCELLED`, nguyên liệu và điểm được hoàn đúng một lần. |
-| AC-08 | **Given** thanh toán thất bại. **When** khách thử lại với key mới. **Then** tạo giao dịch mới, không nhân đôi điểm hay tồn kho. |
+## 5. Ánh xạ tiêu chí chấp nhận (`AC-UC-01` … `AC-UC-13`)
 
-## 8. Liên kết với State Machine
-
-| Luồng | Chuyển trạng thái |
-|---|---|
-| Tạo đơn thành công | `(start) → PENDING` |
-| Callback/truy vấn thành công | `PENDING → PAID` (+ cộng điểm) |
-| Thanh toán thất bại | `PENDING → PAYMENT_FAILED` |
-| Thử lại | `PAYMENT_FAILED → PENDING` |
-| Khách hủy | `PENDING/PAYMENT_FAILED → CANCELLED` (+ hoàn kho, hoàn điểm) |
-| Barista nhận đơn | `PAID → PREPARING → READY → COMPLETED` |
-
-## 9. Tài liệu liên quan
-
-- [`../diagrams/activity-end-to-end.puml`](../diagrams/activity-end-to-end.puml) — activity end-to-end
-- [`../diagrams/sequence-checkout.puml`](../diagrams/sequence-checkout.puml) — sequence 5 lifeline
-- [`../diagrams/usecase-overall.puml`](../diagrams/usecase-overall.puml) — use-case tổng quát
-- [`../order/state-machine.md`](../order/state-machine.md) — bảng chuyển trạng thái
-- [`srs.md`](srs.md) — FR-03…FR-10, NFR-04
-- [`../test-scenarios/test-scenarios.md`](../test-scenarios/test-scenarios.md) — kịch bản kiểm thử
-
-## 10. Lịch sử thay đổi
-
-- v1.0 (09/10/2026): đặc tả tạo đơn.
-- v1.1 (16/10/2026): áp dụng quyết định D1, D2, D4, D5, D6, D7.
-- v2.0 (16/11/2026): gộp nhánh thanh toán ZaloPay (FR-05, FR-08), đổi mã HTTP xung đột tồn kho sang `409`, thêm BR-09/BR-10 và AC-05…AC-08.
+| Mã AC | Kịch bản kiểm chứng | Loại test | Tệp / kịch bản kiểm chứng |
+|---|---|---|---|
+| `AC-UC-01` | Luồng chính: tạo đơn, trừ kho BOM, thanh toán `PAID`, cộng điểm | E2E / Int | `core-flow.test.cjs`, `orders.test.cjs`, `checkout-flow.test.mjs` |
+| `AC-UC-02` | Chưa đăng nhập: trả `401 Unauthorized`, không tạo đơn | Integration | `orders-integration.test.cjs`, `auth-profile.test.cjs` |
+| `AC-UC-03` | Dữ liệu không hợp lệ (`size`/`topping`/`quantity`): trả `400` | Integration | `orders.test.cjs`, `TS-FR-05-05` |
+| `AC-UC-04` | Thiếu nguyên liệu: rollback toàn bộ, kho không đổi | Integration | `ingredient-reservation.test.cjs`, `orders.test.cjs` |
+| `AC-UC-05` | Tranh chấp ly cuối: 2 request đồng thời → 1 thành công, 1 `409` | Concurrency | `orders-integration.test.cjs`, `ingredient-reservation.test.cjs` |
+| `AC-UC-06` | Voucher không đủ điều kiện: từ chối `400`, không trừ kho | Integration | `promotions.test.cjs`, `TS-FR-10-06` |
+| `AC-UC-07` | Thanh toán lỗi: đơn sang `PAYMENT_FAILED`, giữ giỏ và kho | Int / UI | `zalopay-change-method.test.cjs`, `TS-FR-05-04/10` |
+| `AC-UC-08` | Thử lại thanh toán: `PAYMENT_FAILED → PENDING`, giữ kho | Integration | `zalopay-change-method.test.cjs`, `TS-FR-07-06` |
+| `AC-UC-09` | Hủy đơn hợp lệ: `CANCELLED`, hoàn kho đúng snapshot BOM | Integration | `orders.test.cjs`, `ingredient-reservation.test.cjs` |
+| `AC-UC-10` | Hủy lần hai hoặc hủy đơn `PAID`/`PREPARING`: trả `409` | Integration | `orders.test.cjs`, `orders-integration.test.cjs` |
+| `AC-UC-11` | Cronjob hủy đơn quá 15 phút: tự động `CANCELLED` và hoàn kho | Unit / Int | `orders-integration.test.cjs` (`expiry`) |
+| `AC-UC-12` | Idempotency: lặp cùng key trả kết quả cũ; khác payload `409` | Concurrency | `payment-idempotency.test.cjs` |
+| `AC-UC-13` | IPN thành công sau `CANCELLED`: `refundStatus = MANUAL_REQUIRED` | Integration | `zalopay-change-method.test.cjs` |

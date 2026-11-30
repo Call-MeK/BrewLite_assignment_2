@@ -1,0 +1,129 @@
+@startuml
+title BrewLite Product Detail Sequence Diagram
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #24476B
+skinparam sequence {
+    ParticipantBackgroundColor #E5F2FF
+    ParticipantBorderColor #3984C6
+    ParticipantFontColor #17365D
+    LifeLineBorderColor #94A3B8
+    LifeLineBackgroundColor #F8FAFC
+}
+
+actor "Khách hàng" as Customer
+participant "ProductDetailPage\npage.tsx" as PDP
+participant "product.service.ts" as Svc
+participant "api-client.ts" as Api
+participant "ProductsController" as Controller
+participant "ProductsService" as ProductSvc
+database "PostgreSQL" as DB
+database "localStorage" as LS
+
+== Xem chi tiết sản phẩm ==
+Customer -> PDP : Mở /products/{id}
+PDP -> PDP : useParams()
+PDP -> PDP : useEffect()
+PDP -> PDP : loadProduct()
+PDP -> Svc : getProductById(id)
+Svc -> Api : fetchApi<ProductDetail>()
+Api -> Controller : GET /api/v1/products/:id
+Controller -> ProductSvc : getProductDetail(id)
+ProductSvc -> DB : Truy vấn sản phẩm
+DB --> ProductSvc : Dữ liệu sản phẩm
+ProductSvc --> Controller : ProductDetail
+Controller --> Api : HTTP Response 200
+Api -> Api : Kiểm tra response.ok\nvà json.success
+Api --> Svc : json.data
+Svc --> PDP : ProductDetail
+PDP -> PDP : isValidProduct(data)
+
+alt Dữ liệu hợp lệ
+    PDP -> PDP : setProduct(data)
+    PDP -> PDP : Chọn size mặc định
+    PDP -> PDP : setSelectedToppings([])
+    PDP --> Customer : Hiển thị chi tiết sản phẩm
+else Dữ liệu không hợp lệ
+    PDP -> PDP : throw Error()
+    PDP -> PDP : catch(e)
+    PDP -> PDP : setProduct(null)
+    PDP -> PDP : setError()
+    PDP --> Customer : Hiển thị lỗi dữ liệu
+end
+
+== Trường hợp API trả lỗi ==
+note over Api, Svc
+  Nếu API trả lỗi, fetchApi() ném ApiError.
+  loadProduct() bắt lỗi bằng catch(e).
+  Nhánh này không chạy isValidProduct(data).
+end note
+
+alt API trả lỗi 404
+    Api -> Api : HTTP 404
+    Api -> Api : throw ApiError(404)
+    Api -> PDP : Ném lỗi
+    PDP -> PDP : catch(e)
+    PDP -> PDP : setProduct(null)
+    PDP -> PDP : setError("Không tìm thấy sản phẩm này")
+    PDP --> Customer : Hiển thị thông báo 404
+else API trả lỗi khác
+    Api -> Api : HTTP Error
+    Api -> Api : throw ApiError()
+    Api -> PDP : Ném lỗi
+    PDP -> PDP : catch(e)
+    PDP -> PDP : setProduct(null)
+    PDP -> PDP : setError()
+    PDP --> Customer : Hiển thị thông báo lỗi
+end
+
+== Cấu hình sản phẩm ==
+Customer -> PDP : Chọn size
+PDP -> PDP : setSelectedSize(size)
+Customer -> PDP : Chọn hoặc bỏ topping
+PDP -> PDP : toggleTopping(toppingId)
+PDP -> PDP : Kiểm tra tối đa 3 topping
+Customer -> PDP : Thay đổi số lượng
+PDP -> PDP : setQuantity(quantity)
+PDP -> PDP : useMemo(estimatedPrice)
+note right of PDP
+  Giá dự kiến =
+  basePrice
+  + priceAdjustment
+  + tổng giá topping
+end note
+PDP --> Customer : Hiển thị giá dự kiến
+
+== Thêm vào giỏ hàng ==
+Customer -> PDP : Nhấn Thêm vào giỏ
+PDP -> PDP : addToCart()
+PDP -> PDP : Kiểm tra product.isAvailable
+PDP -> PDP : Kiểm tra sizePrice.isAvailable
+PDP -> PDP : Kiểm tra quantity <= availableQuantity
+PDP -> PDP : Kiểm tra selectedSize và estimatedPrice
+
+alt Thông tin hợp lệ
+    PDP -> LS : getItem("brewlite-cart")
+    LS --> PDP : Dữ liệu giỏ hàng
+    PDP -> PDP : JSON.parse(saved)
+    PDP -> PDP : Kiểm tra items là Array
+
+    alt Giỏ hàng hợp lệ
+        PDP -> PDP : addOrMergeCartItem(items, newItem)
+        PDP -> LS : setItem("brewlite-cart")
+        LS --> PDP : Lưu thành công
+        PDP -> PDP : dispatchEvent(cart-changed)
+        PDP -> PDP : setNotice(thành công)
+        PDP --> Customer : Thông báo thêm thành công
+    else Giỏ hàng không hợp lệ
+        PDP -> PDP : throw Error()
+        PDP -> PDP : catch(cause)
+        PDP --> Customer : Thông báo giỏ hàng không hợp lệ
+    end
+else Không hợp lệ hoặc hết hàng
+    PDP --> Customer : Không thêm sản phẩm
+end
+
+@enduml

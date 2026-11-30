@@ -1,18 +1,21 @@
-@startuml
-title UML Database / Class Diagram - Hệ Thống BrewLite (Full Schema)
+@startuml database-uml
+title UML Database / Entity Diagram - Hệ Thống BrewLite (Full Prisma Schema: 19 Models, 9 Enums)
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam defaultFontName Arial
-skinparam roundcorner 8
+skinparam roundcorner 6
 
 skinparam class {
-    BackgroundColor #FFFFFF
-    BorderColor #2D6BE4
-    HeaderBackgroundColor #0A0E1A
-    HeaderFontColor #FFFFFF
+  BackgroundColor #FFFFFF
+  BorderColor #24476B
+  HeaderBackgroundColor #17365D
+  HeaderFontColor #FFFFFF
 }
 
+' ==========================================
+' ENUMS (9)
+' ==========================================
 enum OrderStatus <<enumeration>> {
   PENDING
   PAID
@@ -34,6 +37,16 @@ enum PaymentStatus <<enumeration>> {
   FAILED
 }
 
+enum PaymentSource <<enumeration>> {
+  MOCK
+  ZALOPAY_SANDBOX
+}
+
+enum RefundStatus <<enumeration>> {
+  NONE
+  MANUAL_REQUIRED
+}
+
 enum ProductSize <<enumeration>> {
   S
   M
@@ -44,12 +57,29 @@ enum LoyaltyTransactionType <<enumeration>> {
   EARNED
   SPENT
   REFUNDED
+  REVERSED
 }
 
+enum UserRole <<enumeration>> {
+  CUSTOMER
+  ADMIN
+}
+
+enum IngredientUnit <<enumeration>> {
+  G
+  ML
+  PIECE
+}
+
+' ==========================================
+' MODELS (19)
+' ==========================================
 class "User (users)" as User {
   + id : String [PK] <<cuid>>
   + email : String [UK]
   + password_hash : String
+  + token_version : Int = 0
+  + role : UserRole?
   + full_name : String?
   + loyalty_points : Int = 0
   + created_at : DateTime
@@ -83,6 +113,44 @@ class "ProductSizePrice (product_size_prices)" as ProductSizePrice {
   + price_adjustment : Decimal(12,0) = 0
 }
 
+class "Ingredient (ingredients)" as Ingredient {
+  + id : String [PK] <<cuid>>
+  + name : String
+  + name_key : String [UK]
+  + unit : IngredientUnit
+  + stock : Float = 0
+  + version : Int = 0
+  + price : Float = 0
+  + created_at : DateTime
+  + updated_at : DateTime
+}
+
+class "RecipeIngredient (recipe_ingredients)" as RecipeIngredient {
+  + product_id : String [PK, FK]
+  + size : ProductSize [PK, FK]
+  + ingredient_id : String [PK, FK]
+  + quantity : Decimal(12,3)
+}
+
+class "StockImport (stock_imports)" as StockImport {
+  + id : String [PK] <<cuid>>
+  + import_number : Int [UK] <<autoincrement>>
+  + supplier : String?
+  + note : String?
+  + total_amount : Decimal(14,0) = 0
+  + created_by : String?
+  + created_at : DateTime
+}
+
+class "StockImportItem (stock_import_items)" as StockImportItem {
+  + id : String [PK] <<cuid>>
+  + import_id : String [FK]
+  + ingredient_id : String [FK]
+  + quantity : Float
+  + unit_price : Float
+  + line_total : Decimal(14,0)
+}
+
 class "Topping (toppings)" as Topping {
   + id : String [PK] <<cuid>>
   + name : String [UK]
@@ -104,6 +172,8 @@ class "Promotion (promotions)" as Promotion {
   + start_date : DateTime
   + end_date : DateTime?
   + is_active : Boolean = true
+  + created_at : DateTime
+  + updated_at : DateTime
 }
 
 class "Order (orders)" as Order {
@@ -112,6 +182,7 @@ class "Order (orders)" as Order {
   + user_id : String [FK]
   + promotion_id : String? [FK]
   + status : OrderStatus = PENDING
+  + refund_status : RefundStatus = NONE
   + total_amount : Decimal(12,0)
   + discount_amount : Decimal(12,0) = 0
   + final_amount : Decimal(12,0)
@@ -120,6 +191,12 @@ class "Order (orders)" as Order {
   + version : Int = 0 <<StateLock>>
   + created_at : DateTime
   + updated_at : DateTime
+}
+
+class "OrderIngredient (order_ingredients)" as OrderIngredient {
+  + order_id : String [PK, FK]
+  + ingredient_id : String [PK, FK]
+  + quantity : Float
 }
 
 class "OrderItem (order_items)" as OrderItem {
@@ -149,6 +226,13 @@ class "Payment (payments)" as Payment {
   + status : PaymentStatus = PENDING
   + failure_reason : String?
   + transaction_ref : String?
+  + source : PaymentSource = ZALOPAY_SANDBOX
+  + provider_order_id : String? [UK]
+  + provider_transaction_id : String? [UK]
+  + payment_url : String?
+  + provider_amount : Decimal(12,0)?
+  + review_reason : String?
+  + expires_at : DateTime?
   + created_at : DateTime
 }
 
@@ -165,30 +249,56 @@ class "LoyaltyTransaction (loyalty_transactions)" as LoyaltyTransaction {
 class "OrderStatusHistory (order_status_history)" as OrderStatusHistory {
   + id : String [PK] <<cuid>>
   + order_id : String [FK]
-  + from_status : OrderStatus
+  + from_status : OrderStatus?
   + to_status : OrderStatus
   + changed_by : String?
   + reason : String?
   + created_at : DateTime
 }
 
-' Relationships & Multiplicities
+class "Cart (carts)" as Cart {
+  + id : String [PK] <<cuid>>
+  + user_id : String? [UK, FK]
+  + created_at : DateTime
+  + updated_at : DateTime
+}
+
+class "CartItem (cart_items)" as CartItem {
+  + id : String [PK] <<cuid>>
+  + cart_id : String [FK]
+  + product_id : String [FK]
+  + quantity : Int = 1
+  + size : ProductSize = M
+  + topping_ids : String[]
+  + created_at : DateTime
+  + updated_at : DateTime
+}
+
+' ==========================================
+' RELATIONSHIPS
+' ==========================================
 Category "1" o-- "0..*" Product : classifies
 Product "1" *-- "1..*" ProductSizePrice : sizes
+ProductSizePrice "1" *-- "0..*" RecipeIngredient : defines
+Ingredient "1" <-- "0..*" RecipeIngredient : used_in
+StockImport "1" *-- "1..*" StockImportItem : contains
+Ingredient "1" <-- "0..*" StockImportItem : restocks
+
 User "1" *-- "0..*" Order : places
 User "1" *-- "0..*" LoyaltyTransaction : owns
-Promotion "1" o-- "0..*" Order : applied_to
+User "1" o-- "0..1" Cart : has
+Cart "1" *-- "0..*" CartItem : items
+Product "1" <-- "0..*" CartItem : references
+
+Promotion "1" o-- "0..*" Order : applies
 Order "1" *-- "1..*" OrderItem : contains
+Order "1" *-- "0..*" OrderIngredient : snapshots_bom
+Ingredient "1" <-- "0..*" OrderIngredient : reserved_by
 Order "1" *-- "0..*" Payment : payments (1-N retry)
-Order "1" *-- "0..*" OrderStatusHistory : audit_trail
+Order "1" *-- "0..*" OrderStatusHistory : audits
+Order "1" o-- "0..*" LoyaltyTransaction : triggers
 Product "1" <-- "0..*" OrderItem : references
 OrderItem "1" *-- "0..*" OrderItemTopping : includes
 Topping "1" <-- "0..*" OrderItemTopping : references
-
-Order ..> OrderStatus : uses
-Payment ..> PaymentMethod : uses
-Payment ..> PaymentStatus : uses
-OrderItem ..> ProductSize : uses
-LoyaltyTransaction ..> LoyaltyTransactionType : uses
 
 @enduml

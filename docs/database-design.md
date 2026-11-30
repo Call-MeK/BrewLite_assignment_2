@@ -1,262 +1,67 @@
-# 🗄️ BẢNG THIẾT KẾ CƠ SỞ DỮ LIỆU & SƠ ĐỒ UML DATABASE (BREWLITE - FULL SCHEMA)
+# Thiết kế Cơ sở dữ liệu & Sơ đồ UML Database – BrewLite
 
-Tài liệu này đặc tả toàn bộ mô hình dữ liệu quan hệ (Relational Database) và Sơ đồ Lớp / Thực thể chuẩn UML của hệ thống **BrewLite**, đã được kiểm tra và đồng bộ trực tiếp với **PostgreSQL qua Prisma ORM 6.19**, đáp ứng trọn vẹn 100% yêu cầu cho cả 3 Sprint.
+Tài liệu này đặc tả toàn bộ lược đồ cơ sở dữ liệu PostgreSQL của BrewLite, đồng bộ trực tiếp với
+[`apps/api/prisma/schema.prisma`](../apps/api/prisma/schema.prisma) (**19 model** và **9 enum**).
 
----
-
-## 1. SƠ ĐỒ UML DATABASE DIAGRAM (MERMAID)
-
-```mermaid
-classDiagram
-    direction LR
-
-    class User {
-        +String id PK
-        +String email UK
-        +String passwordHash
-        +String fullName
-        +Int loyaltyPoints = 0
-        +DateTime createdAt
-        +DateTime updatedAt
-    }
-
-    class Category {
-        +String id PK
-        +String name UK
-        +String slug UK
-        +Int displayOrder = 0
-    }
-
-    class Product {
-        +String id PK
-        +String categoryId FK
-        +String name
-        +Decimal basePrice
-        +String imageUrl
-        +Boolean isAvailable = true
-    }
-
-    class ProductSizePrice {
-        +String id PK
-        +String productId FK
-        +ProductSize size (S/M/L)
-        +Decimal priceAdjustment
-    }
-
-    class Topping {
-        +String id PK
-        +String name UK
-        +Decimal price
-        +Int stock = 100
-        +Boolean isAvailable = true
-    }
-
-    class Promotion {
-        +String id PK
-        +String code UK (WELCOME10/GIAM15K)
-        +Int discountPercent
-        +Decimal discountAmount
-        +Decimal maxDiscount
-        +Decimal minOrderAmount
-        +Boolean isActive = true
-    }
-
-    class Order {
-        +String id PK
-        +Int orderNumber UK (#1042 autoincrement)
-        +String userId FK
-        +String promotionId FK
-        +OrderStatus status = PENDING
-        +Decimal totalAmount
-        +Decimal discountAmount = 0
-        +Decimal finalAmount
-        +Int pointsEarned = 0
-        +DateTime paidAt
-        +Int version = 0 (StateLock)
-    }
-
-    class OrderItem {
-        +String id PK
-        +String orderId FK
-        +String productId FK
-        +ProductSize size = M
-        +Int quantity = 1
-        +Decimal unitPrice
-        +Decimal lineTotal
-    }
-
-    class OrderItemTopping {
-        +String id PK
-        +String orderItemId FK
-        +String toppingId FK
-        +Decimal price
-    }
-
-    class Payment {
-        +String id PK
-        +String orderId FK (1-N retry)
-        +String idempotencyKey UK
-        +String requestHash
-        +Decimal amount
-        +PaymentMethod method
-        +PaymentStatus status = PENDING
-        +String failureReason
-        +String transactionRef
-        +DateTime createdAt
-    }
-
-    class LoyaltyTransaction {
-        +String id PK
-        +String userId FK
-        +String orderId FK
-        +Int points
-        +LoyaltyTransactionType type (EARNED/SPENT)
-        +String reason
-        +DateTime createdAt
-    }
-
-    class OrderStatusHistory {
-        +String id PK
-        +String orderId FK
-        +OrderStatus fromStatus
-        +OrderStatus toStatus
-        +String changedBy
-        +String reason
-        +DateTime createdAt
-    }
-
-    Category "1" o-- "0..*" Product : classifies
-    Product "1" *-- "1..*" ProductSizePrice : sizes
-    User "1" *-- "0..*" Order : places
-    User "1" *-- "0..*" LoyaltyTransaction : owns
-    Promotion "1" o-- "0..*" Order : applied_to
-    Order "1" *-- "1..*" OrderItem : contains
-    Order "1" *-- "0..*" Payment : payments (1-N retry)
-    Order "1" *-- "0..*" OrderStatusHistory : audits
-    Product "1" <-- "0..*" OrderItem : references
-    OrderItem "1" *-- "0..*" OrderItemTopping : includes
-    Topping "1" <-- "0..*" OrderItemTopping : references
-```
+- **Sơ đồ UML Database đầy đủ:** [database-uml.svg](database-uml.svg) ([database-uml.puml](database-uml.puml))
+- **Class Diagram miền nghiệp vụ (Báo cáo Task 2):** [class-domain.svg](diagrams/class-domain.svg) ([class-domain.puml](diagrams/class-domain.puml))
 
 ---
 
-## 2. BẢNG MÔ TẢ CHI TIẾT 10 THỰC THỂ CỐT LÕI (FULL SCHEMA)
+## 1. Danh sách 9 Enum
 
-### 2.1. Bảng `users` (Tài khoản người dùng & Tích lũy)
-* **Khóa chính:** `id` (`cuid`, varchar 36)
-* **Nghiệp vụ:** Quản lý đăng ký, đăng nhập JWT (Task 7) và lưu điểm thưởng tích lũy (Task 10).
-
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Định danh duy nhất người dùng. |
-| `email` | `VARCHAR(255)` | **UK, NOT NULL** | Email đăng nhập hệ thống. |
-| `password_hash` | `VARCHAR(255)` | **NOT NULL** | Mật khẩu băm an toàn bằng `bcrypt` (Salt round 10). |
-| `full_name` | `VARCHAR(100)` | NULLABLE | Tên hiển thị của khách hàng. |
-| `loyalty_points`| `INTEGER` | **DEFAULT 0** | Số dư điểm thưởng hiện tại. |
-| `created_at` | `TIMESTAMP` | **DEFAULT NOW()** | Thời gian đăng ký. |
-| `updated_at` | `TIMESTAMP` | **DEFAULT NOW()** | Thời gian cập nhật gần nhất. |
+| Enum | Giá trị | Mục đích |
+|---|---|---|
+| `OrderStatus` | `PENDING`, `PAID`, `PREPARING`, `READY`, `COMPLETED`, `PAYMENT_FAILED`, `CANCELLED` | Vòng đời 7 trạng thái đơn hàng |
+| `PaymentMethod` | `E_WALLET`, `BANK_CARD` | Phương thức thanh toán chọn trên giao diện |
+| `PaymentStatus` | `PENDING`, `SUCCESS`, `FAILED` | Trạng thái từng lượt giao dịch |
+| `PaymentSource` | `MOCK`, `ZALOPAY_SANDBOX` | Nguồn thanh toán (`MOCK` chỉ giữ cho dữ liệu lịch sử; mặc định `ZALOPAY_SANDBOX`) |
+| `RefundStatus` | `NONE`, `MANUAL_REQUIRED` | Đánh dấu đơn cần đối soát hoàn tiền thủ công |
+| `ProductSize` | `S`, `M`, `L` | Kích cỡ ly đồ uống |
+| `LoyaltyTransactionType` | `EARNED`, `SPENT`, `REFUNDED`, `REVERSED` | Loại biến động điểm tích lũy |
+| `UserRole` | `CUSTOMER`, `ADMIN` | Vai trò phân quyền RBAC |
+| `IngredientUnit` | `G`, `ML`, `PIECE` | Đơn vị tính chuẩn của nguyên liệu (`g`, `ml`, `cái`) |
 
 ---
 
-### 2.2. Bảng `categories` (Phân loại đồ uống)
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Mã danh mục. |
-| `name` | `VARCHAR(100)` | **UK, NOT NULL** | Tên loại: "Cà phê", "Trà & Trái cây". |
-| `slug` | `VARCHAR(100)` | **UK, NOT NULL** | Đường dẫn thân thiện (`ca-phe`, `tra-trai-cay`). |
-| `display_order` | `INTEGER` | **DEFAULT 0** | Thứ tự hiển thị trên Menu. |
+## 2. Danh sách 19 Bảng (Models) theo nhóm nghiệp vụ
+
+### 2.1. Người dùng & Giỏ hàng
+| Model | Bảng DB | Khóa & Trường trọng yếu | Vai trò |
+|---|---|---|---|
+| `User` | `users` | `id` (PK), `email` (UK), `password_hash`, `token_version`, `role` (`UserRole?`), `full_name?`, `loyalty_points` | Tài khoản khách/admin, đổi mật khẩu tăng `tokenVersion` vô hiệu JWT cũ |
+| `Cart` | `carts` | `id` (PK), `user_id` (UK, FK → `users.id`) | Lưu cấu trúc giỏ hàng gắn người dùng phía server |
+| `CartItem` | `cart_items` | `id` (PK), `cart_id` (FK), `product_id` (FK), `size`, `quantity`, `topping_ids` (`String[]`) | Các dòng món trong giỏ server |
+
+### 2.2. Thực đơn, Nguyên liệu & Công thức (BOM)
+| Model | Bảng DB | Khóa & Trường trọng yếu | Vai trò |
+|---|---|---|---|
+| `Category` | `categories` | `id` (PK), `name` (UK), `slug` (UK), `display_order` | Phân loại đồ uống (`Cà phê`, `Trà & Trái cây`) |
+| `Product` | `products` | `id` (PK), `category_id` (FK), `name`, `base_price` (`Decimal(12,0)`), `image_url?`, `is_available` | Danh mục món uống và giá gốc |
+| `ProductSizePrice` | `product_size_prices` | `id` (PK), `[product_id, size]` (UK), `price_adjustment` (`Decimal(12,0)`) | Phụ thu theo size `S`/`M`/`L` |
+| `Topping` | `toppings` | `id` (PK), `name` (UK), `price` (`Decimal(12,0)`), `stock`, `is_available` | Danh mục topping chọn thêm (quản lý `stock` riêng) |
+| `Ingredient` | `ingredients` | `id` (PK), `name`, `name_key` (UK), `unit` (`IngredientUnit`), `stock`, `version`, `price` | Nguyên liệu kho; dùng `version` cho optimistic locking |
+| `RecipeIngredient` | `recipe_ingredients` | `[product_id, size, ingredient_id]` (PK), `quantity` (`Decimal(12,3)`) | Định lượng BOM cho mỗi cặp `(product, size)` |
+| `StockImport` | `stock_imports` | `id` (PK), `import_number` (UK, auto), `supplier?`, `note?`, `total_amount`, `created_by?` | Phiếu nhập kho nguyên liệu |
+| `StockImportItem` | `stock_import_items` | `id` (PK), `import_id` (FK), `ingredient_id` (FK), `quantity`, `unit_price`, `line_total` | Chi tiết từng nguyên liệu trong phiếu nhập |
+
+### 2.3. Đơn hàng, Thanh toán, Khuyến mãi & Loyalty
+| Model | Bảng DB | Khóa & Trường trọng yếu | Vai trò |
+|---|---|---|---|
+| `Promotion` | `promotions` | `id` (PK), `code` (UK), `discount_percent?`, `discount_amount?`, `max_discount?`, `min_order_amount`, `start_date`, `end_date?`, `is_active` | Mã giảm giá và điều kiện áp dụng |
+| `Order` | `orders` | `id` (PK), `order_number` (UK, auto), `user_id` (FK), `promotion_id?` (FK), `status`, `refund_status`, `total_amount`, `discount_amount`, `final_amount`, `points_earned`, `paid_at?`, `version` | Đơn hàng trung tâm kèm optimistic lock `version` |
+| `OrderItem` | `order_items` | `id` (PK), `order_id` (FK), `product_id` (FK), `size`, `quantity`, `unit_price`, `line_total` | Chi tiết từng món trong đơn với giá đã chốt lúc đặt |
+| `OrderItemTopping` | `order_item_toppings` | `id` (PK), `order_item_id` (FK), `topping_id` (FK), `price` | Snapshot topping và đơn giá tại thời điểm đặt |
+| `OrderIngredient` | `order_ingredients` | `[order_id, ingredient_id]` (PK), `quantity` | Snapshot định lượng nguyên liệu đã trừ để hoàn kho chính xác khi hủy đơn |
+| `Payment` | `payments` | `id` (PK), `order_id` (FK, 1–N), `idempotency_key` (UK), `request_hash?`, `amount`, `method`, `status`, `source`, `provider_order_id?` (UK), `provider_transaction_id?` (UK), `payment_url?`, `provider_amount?`, `review_reason?`, `expires_at?` | Giao dịch ZaloPay Sandbox; hỗ trợ retry 1-N và idempotency |
+| `OrderStatusHistory` | `order_status_history` | `id` (PK), `order_id` (FK), `from_status?` (`OrderStatus?`), `to_status`, `changed_by?`, `reason?`, `created_at` | Nhật ký kiểm toán mọi chuyển tiếp trạng thái |
+| `LoyaltyTransaction` | `loyalty_transactions` | `id` (PK), `user_id` (FK), `order_id?` (FK), `points`, `type`, `reason`, `created_at` | Sổ cái tích/đổi/hoàn/thu hồi điểm thưởng |
 
 ---
 
-### 2.3. Bảng `products` (Danh mục sản phẩm & Tồn kho Concurrency)
-* **Nghiệp vụ:** Hiển thị Menu (Task 2, 3), kiểm soát tồn kho đồng thời với **Optimistic Locking** (Task 10).
+## 3. Cơ chế toàn vẹn dữ liệu chính
 
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Mã sản phẩm. |
-| `category_id` | `VARCHAR(36)` | **FK -> categories(id)** | Phân loại danh mục. |
-| `name` | `VARCHAR(150)` | **NOT NULL** | Tên món (Cà phê sữa đá, Americano, Cappuccino, Trà đào). |
-| `base_price` | `DECIMAL(12,0)`| **NOT NULL** | Giá gốc đồ uống (VNĐ). |
-| `image_url` | `VARCHAR(500)` | NULLABLE | Link ảnh món đồ uống. |
-| `is_available` | `BOOLEAN` | **DEFAULT TRUE** | Còn bán hay tạm hết. Tồn kho thật tính từ `ingredients` + `recipe_ingredients`. |
-
----
-
-### 2.4. Bảng `product_size_prices` (Phụ phí theo Size S/M/L - Task 4)
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Định danh dòng giá size. |
-| `product_id` | `VARCHAR(36)` | **FK -> products(id)** | Món đồ uống áp dụng. |
-| `size` | `ENUM` | **'S', 'M', 'L'** | Size ly. |
-| `price_adjustment`| `DECIMAL(12,0)`| **DEFAULT 0** | Số tiền phụ thu (S: +0đ, M: +5.000đ, L: +10.000đ). |
-
----
-
-### 2.5. Bảng `toppings` (Danh mục Topping chọn thêm - Task 4)
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Mã topping. |
-| `name` | `VARCHAR(100)` | **UK, NOT NULL** | Tên topping: "Trân châu trắng", "Kem Cheese", "Đào miếng". |
-| `price` | `DECIMAL(12,0)`| **NOT NULL** | Đơn giá thêm (5.000đ, 10.000đ, 8.000đ). |
-| `stock` | `INTEGER` | **DEFAULT 100** | Tồn kho topping. |
-| `is_available` | `BOOLEAN` | **DEFAULT TRUE** | Trạng thái còn topping không. |
-
----
-
-### 2.6. Bảng `promotions` (Mã giảm giá Khuyến mãi - Task 10)
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Mã bản ghi voucher. |
-| `code` | `VARCHAR(50)` | **UK, NOT NULL** | Mã nhập: `WELCOME10`, `GIAM15K`. |
-| `description` | `VARCHAR(255)` | NULLABLE | Mô tả thể lệ khuyến mãi. |
-| `discount_percent`| `INTEGER` | NULLABLE | Phần trăm giảm giá (ví dụ 10%). |
-| `discount_amount` | `DECIMAL(12,0)`| NULLABLE | Số tiền giảm cố định (ví dụ 15.000đ). |
-| `max_discount` | `DECIMAL(12,0)`| NULLABLE | Mức giảm tối đa (ví dụ 20.000đ). |
-| `min_order_amount`| `DECIMAL(12,0)`| **DEFAULT 0** | Giá trị đơn tối thiểu để áp dụng mã. |
-| `is_active` | `BOOLEAN` | **DEFAULT TRUE** | Mã còn hiệu lực kích hoạt hay không. |
-
----
-
-### 2.7. Bảng `orders` (Quản lý đơn hàng & State Machine)
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Mã UUID nội bộ của đơn. |
-| `order_number` | `INTEGER` | **UK, AUTOINCREMENT** | Mã đơn hiển thị giao diện: `#1001`, `#1042`. |
-| `user_id` | `VARCHAR(36)` | **FK -> users(id)** | Khách hàng đặt đơn. |
-| `promotion_id` | `VARCHAR(36)` | **FK -> promotions(id)** | Mã voucher được áp dụng (nếu có). |
-| `status` | `ENUM` | **DEFAULT 'PENDING'** | Trạng thái: `PENDING`, `PAID`, `PREPARING`, `READY`, `COMPLETED`, `PAYMENT_FAILED`, `CANCELLED`. |
-| `total_amount` | `DECIMAL(12,0)`| **NOT NULL** | Tổng tiền tạm tính ban đầu. |
-| `discount_amount`| `DECIMAL(12,0)`| **DEFAULT 0** | Số tiền được giảm giá. |
-| `final_amount` | `DECIMAL(12,0)`| **NOT NULL** | Số tiền thực trả (`totalAmount - discountAmount`). |
-| `points_earned` | `INTEGER` | **DEFAULT 0** | Số điểm tích lũy được sau khi đơn `PAID`. |
-| `paid_at` | `TIMESTAMP` | NULLABLE | Thời điểm thanh toán thành công. |
-| `version` | `INTEGER` | **DEFAULT 0** | Khóa phiên bản chống xung đột trạng thái đơn hàng. |
-
----
-
-### 2.8. Bảng `order_items` & `order_item_toppings` (Chi tiết dòng đơn)
-* Lưu trữ từng ly nước được đặt, size đã chọn và mảng các topping liên kết qua bảng trung gian `order_item_toppings`.
-
----
-
-### 2.9. Bảng `payments` (Lịch sử thanh toán & Idempotency - Task 8 & 10)
-* **Khóa chính:** `id` (CUID)
-* **Quan hệ:** **1 Order có nhiều Payment (1–N)**: Hỗ trợ trường hợp thanh toán thất bại lần 1, khách hàng thực hiện thanh toán lại mà không vi phạm ràng buộc Unique.
-
-| Cột | Kiểu | Ràng buộc | Mục đích nghiệp vụ |
-| :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` | **PK** | Mã giao dịch thanh toán nội bộ. |
-| `order_id` | `VARCHAR(36)` | **FK -> orders(id)** | Đơn hàng cần thanh toán. |
-| `idempotency_key`| `VARCHAR(64)` | **UK, NOT NULL** | **Khóa Idempotency:** Ngăn chặn trừ tiền 2 lần khi gửi cùng request. |
-| `request_hash` | `VARCHAR(64)` | NULLABLE | Hash nội dung request để kiểm tra payload. |
-| `amount` | `DECIMAL(12,0)`| **NOT NULL** | Số tiền giao dịch. |
-| `method` | `ENUM` | **'E_WALLET', 'BANK_CARD'** | Phương thức thanh toán (Ví / Thẻ). |
-| `status` | `ENUM` | **'PENDING', 'SUCCESS', 'FAILED'** | Trạng thái giao dịch. |
-| `failure_reason` | `VARCHAR(255)`| NULLABLE | Nguyên nhân lỗi khi thất bại. |
-| `transaction_ref`| `VARCHAR(100)` | NULLABLE | Mã đối soát từ Cổng thanh toán. |
-
----
-
-### 2.10. Bảng `loyalty_transactions` & `order_status_history` (Audit Trail)
-* `loyalty_transactions`: Lưu lịch sử cộng/trừ điểm thưởng của khách sau khi đơn `PAID`.
-* `order_status_history`: Lưu vết audit lịch sử chuyển trạng thái đơn (`PENDING` -> `PAID` -> `PREPARING` -> `READY` -> `COMPLETED`) kèm người thực hiện và lý do.
+- **Atomic BOM Stock Reservation:** Khi tạo đơn, `OrdersService` cộng gộp định lượng nguyên liệu theo `RecipeIngredient`, sắp xếp theo `ingredientId` tăng dần (tránh deadlock) và cập nhật có điều kiện `WHERE id = ? AND version = ? AND stock >= qty`.
+- **Snapshot hoàn kho:** Lượng nguyên liệu đã trừ được ghi vào `order_ingredients`; khi hủy đơn (thủ công hoặc cronjob 15 phút), hệ thống đọc từ snapshot này chứ không đọc lại công thức hiện hành.
+- **Idempotency thanh toán:** `payments.idempotency_key`, `provider_order_id` và `provider_transaction_id` có ràng buộc `UNIQUE`, kết hợp kiểm tra `request_hash` để chặn thu tiền/ghi giao dịch trùng.
+- **Migration forward-only:** Mọi thay đổi lược đồ quản lý tại `apps/api/prisma/migrations/` và áp dụng qua `npx prisma migrate deploy`.

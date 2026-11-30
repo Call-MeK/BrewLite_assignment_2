@@ -1,0 +1,38 @@
+@startuml
+title BrewLite - Use Case: Quản lý công thức (Recipe Management)
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam actorStyle awesome
+skinparam ArrowColor #333333
+skinparam usecase {
+  BackgroundColor #FAFAFA
+  BorderColor #333333
+  FontColor #1A1A1A
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  FontColor #1A1A1A
+}
+
+actor "Quản trị viên" as Admin
+
+rectangle "BrewLite / Recipe Management" {
+  usecase "RC01 · Xem danh mục sản phẩm / nguyên liệu" as RC01
+  usecase "RC02 · Thêm nguyên liệu" as RC02
+  usecase "RC03 · Sửa tên / đơn vị nguyên liệu" as RC03
+  usecase "RC04 · Xóa nguyên liệu chưa sử dụng" as RC04
+  usecase "RC05 · Xem công thức theo sản phẩm / size" as RC05
+  usecase "RC06 · Lưu / làm rỗng công thức" as RC06
+}
+
+Admin --> RC01
+Admin --> RC02
+Admin --> RC03
+Admin --> RC04
+Admin --> RC05
+Admin --> RC06
+@enduml

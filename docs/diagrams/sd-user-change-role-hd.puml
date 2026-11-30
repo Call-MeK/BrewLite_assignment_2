@@ -1,0 +1,48 @@
+@startuml
+title BrewLite - Thay đổi vai trò người dùng (UM05)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Quản trị viên" as Actor
+participant "Frontend" as FE
+participant "Users API\n/ Guards" as API
+participant "UsersService" as SVC
+database "Database" as DB
+
+Actor -> FE: 1. Chọn tài khoản và vai trò mới
+FE -> API: 2. PATCH :id/role + JWT + { role }
+API -> DB: 3. JwtAuthGuard + AdminGuard
+API -> SVC: 4. setRole(actorId, targetId, role)
+
+alt actorId = targetId
+  API --> Actor: 5. 400: không được tự đổi quyền
+else Thay đổi quyền tài khoản khác
+  SVC -> DB: 6. BEGIN; lấy advisory lock cho thay đổi quyền
+  SVC -> DB: 7. Kiểm tra lại actor còn ADMIN trong transaction
+  alt Actor đã mất quyền quản trị
+    SVC --> API: 8. 403; ROLLBACK
+  else Actor còn quyền
+    SVC -> DB: 9. Tìm tài khoản đích
+    alt Không tìm thấy
+      SVC --> API: 10. 404; ROLLBACK
+    else Tài khoản đích tồn tại
+      SVC -> DB: 11. UPDATE user.role; COMMIT
+      SVC --> API: 12. Trả thông tin người dùng đã cập nhật
+      API --> Actor: 13. Hiển thị vai trò mới
+    end
+  end
+end
+@enduml

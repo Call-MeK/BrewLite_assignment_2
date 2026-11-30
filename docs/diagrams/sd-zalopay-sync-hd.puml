@@ -1,0 +1,73 @@
+@startuml
+title BrewLite - Xem và đồng bộ giao dịch (ZP01, ZP04, ZP05)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Khách hàng /\nQuản trị viên" as Actor
+participant "Frontend\n(Next.js)" as FE
+participant "ZaloPay Controller\n/ Guards" as API
+participant "ZaloPaySandboxService" as SVC
+database "Database\n(PostgreSQL)" as DB
+participant "ZaloPaySandboxGateway" as GW
+participant "ZaloPay Server" as ZP
+
+alt ZP01 · Xem khả năng sử dụng sandbox (Kiểm tra cấu hình)
+  Actor -> FE: 1. Truy cập trang thanh toán đơn hàng
+  FE -> API: 2. GET /payments/zalopay/config + Bearer JWT
+  API -> GW: 3. isConfigured()
+  GW --> API: 4. { enabled: true/false }
+  API --> FE: 5. Hiển thị phương thức ZaloPay nếu enabled = true
+
+else ZP04 · Xem giao dịch mới nhất (Thăm dò nội bộ bảo vệ rate limit)
+  FE -> API: 6. GET /payments/zalopay/orders/:orderId + Bearer JWT (Mỗi 15s)
+  API -> SVC: 7. latest(orderId, userId)
+  SVC -> DB: 8. findUnique(orderId) -> Kiểm tra chủ đơn hoặc ADMIN
+  alt Không có quyền truy cập đơn
+    DB --> API: 9. 403 Forbidden
+  else Hợp lệ
+    SVC -> DB: 10. findFirst Payment (orderId, source='ZALOPAY_SANDBOX', desc)
+    DB --> SVC: 11. Trả bản ghi Payment
+    SVC --> FE: 12. Trả DTO Payment (Chỉ đọc DB nội bộ, không gọi ZaloPay)
+  end
+
+else ZP05 · Đồng bộ kết quả từ ZaloPay (Bấm "Kiểm tra kết quả")
+  Actor -> FE: 13. Khách / Quản trị viên bấm nút "Kiểm tra kết quả"
+  FE -> API: 14. POST /payments/zalopay/:id/sync + Bearer JWT
+  API -> SVC: 15. sync(id, userId)
+  SVC -> DB: 16. authorized(id, userId) -> Kiểm tra quyền
+  alt Giao dịch đã có trạng thái SUCCESS
+    SVC --> FE: 17. Đã hoàn tất, trả ngay kết quả thành công
+  else Giao dịch đang PENDING
+    SVC -> GW: 18. query(providerOrderId)
+    GW -> ZP: 19. POST /v2/query (app_id, app_trans_id, mac)
+    ZP --> GW: 20. { return_code, sub_return_code, is_processing, zp_trans_id, amount }
+    
+    alt return_code = 1 (ZaloPay xác nhận thanh toán thành công)
+      GW --> SVC: success: { providerOrderId, transactionId, amount }
+      SVC -> SVC: settle(success) -> Cập nhật Payment SUCCESS và Order PAID
+      SVC --> FE: 21. Đồng bộ thành công: Đơn hàng chuyển sang PAID
+    else return_code = 2 & sub_code = -54 & đã quá hạn expiresAt
+      GW --> SVC: code: 2, subCode: -54 (Giao dịch hết hạn/thất bại tại cổng)
+      SVC -> DB: fail(paymentId) -> Payment FAILED & Order PAYMENT_FAILED
+      SVC --> FE: 22. Đồng bộ thất bại: Cho phép khách hàng thanh toán lại
+    else Giao dịch đang được ZaloPay xử lý (is_processing = true / code = 3)
+      GW --> SVC: processing = true
+      SVC --> FE: 23. Giao dịch vẫn đang chờ xử lý tại ZaloPay
+    end
+  end
+  FE --> Actor: 24. Cập nhật trạng thái giao diện tức thì
+end
+@enduml

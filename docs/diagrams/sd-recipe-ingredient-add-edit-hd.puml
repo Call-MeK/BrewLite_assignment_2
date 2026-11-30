@@ -1,0 +1,47 @@
+@startuml
+title BrewLite - Thêm và sửa nguyên liệu (RC02, RC03)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Quản trị viên" as Actor
+participant "Frontend" as FE
+participant "Recipes API\n/ Guards" as API
+participant "RecipesService" as SVC
+database "Database" as DB
+
+Actor -> FE: 1. Nhập tên và đơn vị nguyên liệu
+FE -> API: 2. POST ingredients hoặc PATCH ingredients/:id
+API -> SVC: 3. JWT + ADMIN; DTO hợp lệ; chuyển yêu cầu
+note over FE, DB: Tên: trim + Unicode NFC, 1-100 ký tự, không chứa ký tự điều khiển. Đơn vị phải thuộc IngredientUnit.
+
+alt Tạo nguyên liệu mới
+  SVC -> DB: 4. INSERT name, unit, nameKey = tên viết thường
+else Sửa nguyên liệu
+  SVC -> DB: 5. BEGIN; khóa nguyên liệu FOR UPDATE
+  alt Không tồn tại
+    DB --> API: 6. 404; kết thúc transaction
+  else Đổi đơn vị và nguyên liệu đang có trong công thức
+    SVC -> DB: 7. Đếm recipeItems tham chiếu
+    DB --> API: 8. 409; ROLLBACK; giữ nguyên nguyên liệu
+  else Không đổi đơn vị hoặc nguyên liệu chưa sử dụng
+    SVC -> DB: 9. UPDATE name, unit, nameKey; COMMIT
+  end
+end
+
+note over FE, DB: Kết quả cho nhánh ghi dữ liệu: trùng nameKey -> 409; thành công -> trả id, name, unit, recipeCount.
+DB --> API: 10. Trả kết quả thêm / sửa
+API --> Actor: 11. Hiển thị kết quả
+@enduml

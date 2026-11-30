@@ -1,0 +1,40 @@
+@startuml
+title BrewLite - Use Case: Quản lý người dùng (User Management)
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam actorStyle awesome
+skinparam ArrowColor #333333
+skinparam usecase {
+  BackgroundColor #FAFAFA
+  BorderColor #333333
+  FontColor #1A1A1A
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  FontColor #1A1A1A
+}
+
+actor "Người dùng\nđã đăng nhập" as User
+actor "Quản trị viên" as Admin
+
+rectangle "BrewLite / User Management" {
+  usecase "UM01 · Xem ID và vai trò bản thân" as UM01
+  usecase "UM02 · Xem danh sách người dùng" as UM02
+  usecase "UM03 · Tìm kiếm / lọc theo vai trò" as UM03
+  usecase "UM04 · Phân trang danh sách" as UM04
+  usecase "UM05 · Đổi vai trò CUSTOMER / ADMIN" as UM05
+}
+
+User --> UM01
+
+Admin --> UM02
+Admin --> UM03
+Admin --> UM04
+Admin --> UM05
+
+User <|-- Admin
+@enduml

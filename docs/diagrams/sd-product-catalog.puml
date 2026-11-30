@@ -1,0 +1,39 @@
+@startuml
+title Sequence - UC2.1: Xem menu sản phẩm
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #24476B
+skinparam sequence {
+    ParticipantBackgroundColor #E5F2FF
+    ParticipantBorderColor #3984C6
+    ParticipantFontColor #17365D
+    LifeLineBorderColor #94A3B8
+    LifeLineBackgroundColor #F8FAFC
+}
+
+actor "Khách hàng" as Customer
+participant "Màn hình menu" as MenuUI
+participant "Product State" as State
+participant "product controller" as Controller
+database "CSDL" as DB
+
+Customer -> MenuUI : 1. Truy cập vào xem thực đơn
+MenuUI -> Controller : 2. Gọi hàm lấy danh sách sản phẩm
+Controller -> DB : 3. Truy vấn danh sách sản phẩm
+
+alt Truy vấn thành công
+    DB --> Controller : 4. Trả danh sách sản phẩm
+    Controller --> MenuUI : 5. Lấy danh sách sản phẩm thành công
+    MenuUI -> State : 6. Ghi dữ liệu vào State
+    State --> MenuUI : 7. Ghi thành công
+    MenuUI --> Customer : 8. Hiển thị thực đơn
+else Truy vấn thất bại
+    Controller --> DB : 9. Lỗi truy vấn
+    Controller --> MenuUI : 10. Lấy danh sách sản phẩm thất bại
+    MenuUI --> Customer : 11. Thông báo lỗi
+end
+
+@enduml

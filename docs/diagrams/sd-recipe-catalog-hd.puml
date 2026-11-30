@@ -1,0 +1,45 @@
+@startuml
+title BrewLite - Xem danh mục và công thức (RC01, RC05)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Quản trị viên" as Actor
+participant "Frontend" as FE
+participant "Recipes API\n/ Guards" as API
+participant "RecipesService" as SVC
+database "Database" as DB
+
+Actor -> FE: 1. Mở Recipe Management
+FE -> API: 2. GET /admin/recipes/catalog + JWT
+API -> DB: 3. Kiểm tra JWT + ADMIN
+API -> SVC: 4. catalog()
+SVC -> DB: 5. Transaction: đọc sản phẩm / size và nguyên liệu
+DB --> SVC: 6. Danh mục + số thành phần / số lần sử dụng
+DB --> FE: 7. products + ingredients
+FE --> Actor: 8. Hiển thị sản phẩm, size và nguyên liệu
+Actor -> FE: 9. Chọn sản phẩm và size
+FE -> API: 10. GET /admin/recipes/:productId/:size
+API -> SVC: 11. get(productId, size) sau guards + DTO
+SVC -> DB: 12. Tìm ProductSizePrice và recipeItems
+
+alt Sản phẩm / size không tồn tại
+  DB --> API: 13. 404 Not Found
+else Cặp sản phẩm / size tồn tại
+  DB --> SVC: 14. Thành phần + tên + đơn vị + định lượng
+  DB --> API: 15. { productId, size, items }
+  API --> Actor: 16. Hiển thị công thức; có thể là danh sách rỗng
+end
+@enduml

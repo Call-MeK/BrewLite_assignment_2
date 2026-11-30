@@ -1,0 +1,43 @@
+@startuml
+title BrewLite - Xóa nguyên liệu (RC04)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #999999
+  LifeLineBackgroundColor #FFFFFF
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F5F5F5
+  ParticipantFontColor #1A1A1A
+  GroupBorderColor #999999
+  GroupBackgroundColor #FFFFFF
+}
+skinparam noteBackgroundColor #F7F7F7
+skinparam noteBorderColor #CCCCCC
+
+actor "Quản trị viên" as Actor
+participant "Frontend" as FE
+participant "Recipes API\n/ Guards" as API
+participant "RecipesService" as SVC
+database "Database" as DB
+
+Actor -> FE: 1. Yêu cầu xóa nguyên liệu
+FE -> API: 2. DELETE ingredients/:id + JWT
+API -> SVC: 3. JWT + ADMIN; deleteIngredient(id)
+SVC -> DB: 4. BEGIN; SELECT nguyên liệu FOR UPDATE
+
+alt Nguyên liệu không tồn tại
+  DB --> API: 5. 404; ROLLBACK
+else Nguyên liệu tồn tại
+  SVC -> DB: 6. COUNT recipeIngredient theo ingredientId
+  alt Có công thức đang tham chiếu
+    DB --> SVC: 7. Số tham chiếu > 0
+    DB --> API: 8. 409: nguyên liệu đang được dùng; ROLLBACK
+  else Không có công thức tham chiếu
+    SVC -> DB: 9. DELETE ingredient; COMMIT
+    DB --> API: 10. { id } đã xóa
+    API --> Actor: 11. Hiển thị kết quả xóa
+  end
+end
+@enduml

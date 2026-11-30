@@ -1,0 +1,46 @@
+@startuml state-machine-order
+title BrewLite – Order State Machine (7 trạng thái, 9 chuyển tiếp hợp lệ)
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #24476B
+  FontColor #1A1A1A
+  ArrowColor #24476B
+}
+
+[*] --> PENDING : Khách tạo đơn\n(POST /orders, trừ kho BOM)
+
+state PENDING #FFFDF0
+state PAYMENT_FAILED #FFF2F2
+state PAID #F0F9FF
+state PREPARING #F0F9FF
+state READY #F0F9FF
+state COMPLETED #ECFDF5
+state CANCELLED #F3F4F6
+
+PENDING --> PAID : Callback IPN / Sync thành công\n(cộng điểm loyalty)
+PENDING --> PAYMENT_FAILED : Thanh toán thất bại / hủy tại cổng
+PENDING --> CANCELLED : Khách hủy hoặc Cronjob quá 15 phút\n(hoàn kho BOM + topping + điểm)
+
+PAYMENT_FAILED --> PENDING : Thử lại thanh toán\n(Idempotency-Key mới)
+PAYMENT_FAILED --> CANCELLED : Khách hủy đơn\n(hoàn kho + điểm)
+
+PAID --> PREPARING : Barista nhận đơn
+PAID --> CANCELLED : Hủy đơn đã thanh toán\n(refundStatus = MANUAL_REQUIRED)
+
+PREPARING --> READY : Pha chế hoàn tất
+READY --> COMPLETED : Giao đồ uống cho khách
+
+COMPLETED --> [*]
+CANCELLED --> [*]
+
+note bottom of CANCELLED
+  Mọi chuyển tiếp ngoài 9 cạnh trên đều bị
+  assertOrderTransition() chặn với HTTP 409 Conflict.
+  Cập nhật dùng optimistic locking (WHERE version = ?).
+end note
+
+@enduml

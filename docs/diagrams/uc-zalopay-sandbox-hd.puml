@@ -1,0 +1,63 @@
+@startuml
+title BrewLite - Use Case: Cổng thanh toán ZaloPay Sandbox (ZaloPay Sandbox Module)
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam actorStyle awesome
+skinparam ArrowColor #333333
+skinparam usecase {
+  BackgroundColor #FAFAFA
+  BorderColor #333333
+  FontColor #1A1A1A
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  FontColor #1A1A1A
+}
+
+actor "Khách hàng\n(Chủ đơn)" as Customer
+actor "Quản trị viên\n(ADMIN)" as Admin
+actor "ZaloPay Sandbox\n(Gateway)" as ZaloPay
+
+rectangle "BrewLite / ZaloPay Sandbox" {
+  usecase "ZP01 · Xem khả năng sử dụng sandbox" as ZP01
+  usecase "ZP02 · Tạo yêu cầu thanh toán" as ZP02
+  usecase "ZP03 · Mở cổng / thanh toán thử nghiệm" as ZP03
+  usecase "ZP04 · Xem giao dịch mới nhất" as ZP04
+  usecase "ZP05 · Đồng bộ kết quả từ ZaloPay" as ZP05
+  usecase "ZP06 · Tiếp nhận callback thanh toán" as ZP06
+  usecase "ZP07 · Tạo lượt thanh toán lại" as ZP07
+}
+
+Customer --> ZP01
+Customer --> ZP02
+Customer --> ZP03
+Customer --> ZP04
+Customer --> ZP05
+Customer --> ZP07
+
+Admin --> ZP01
+Admin --> ZP04
+Admin --> ZP05
+
+ZP02 ..> ZP03 : <<include>>
+ZP07 ..> ZP02 : <<extend>>
+
+ZaloPay --> ZP06
+ZP05 ..> ZaloPay : <<truy vấn>>
+ZP02 ..> ZaloPay : <<khởi tạo>>
+
+note bottom of ZP02
+  Mọi yêu cầu tạo thanh toán phải mang Idempotency-Key.
+  Chỉ chủ đơn mới có quyền tạo giao dịch thanh toán.
+end note
+
+note bottom of ZP06
+  Xác thực chữ ký HMAC-SHA256 (MAC).
+  Chỉ callback hợp lệ mới cập nhật đơn sang PAID.
+end note
+
+@enduml
