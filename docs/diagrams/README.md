@@ -11,7 +11,7 @@ Thư mục `docs/diagrams/` lưu trữ toàn bộ mã nguồn **PlantUML** (`.pu
 | Use Case tổng quát | [usecase-overall.puml](usecase-overall.puml) | [usecase-overall.svg](usecase-overall.svg) | Phạm vi toàn hệ thống (Khách vãng lai, Khách hàng, Admin, ZaloPay, Cron) |
 | Activity End-to-End | [activity-end-to-end.puml](activity-end-to-end.puml) | [activity-end-to-end.svg](activity-end-to-end.svg) | Luồng 4 làn từ xem thực đơn đến thanh toán và xử lý sự cố |
 | Sequence Checkout | [sequence-checkout.puml](sequence-checkout.puml) | [sequence-checkout.svg](sequence-checkout.svg) | 5 lifeline: `Customer → Next.js UI → NestJS API → Database → Payment Service` |
-| Class Domain tổng thể | [class-domain.puml](class-domain.puml) | [class-domain.svg](class-domain.svg) | Mô hình lớp miền nghiệp vụ và 9 enum |
+| Class Domain tổng thể | [class-domain.puml](class-domain.puml) | [class-domain.svg](class-domain.svg) | Mô hình lớp miền nghiệp vụ đầy đủ 19 model và 9 enum |
 | Order State Machine | [state-machine-order.puml](state-machine-order.puml) | [state-machine-order.svg](state-machine-order.svg) | 7 trạng thái, 9 chuyển tiếp hợp lệ và cơ chế `assertOrderTransition` |
 | Database UML (Full Schema) | [../database-uml.puml](../database-uml.puml) | [../database-uml.svg](../database-uml.svg) | Đủ 19 model và 9 enum khớp `apps/api/prisma/schema.prisma` |
 | Deployment Diagram | [../architecture/deployment-diagram.puml](../architecture/deployment-diagram.puml) | [../architecture/deployment-diagram.svg](../architecture/deployment-diagram.svg) | Kiến trúc triển khai production: Vercel, Render Docker, Neon PostgreSQL, ZaloPay, GitHub Actions |

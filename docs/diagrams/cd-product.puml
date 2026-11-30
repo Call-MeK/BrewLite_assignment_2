@@ -10,6 +10,7 @@ skinparam class {
   BackgroundColor #FFFFFF
   BorderColor #1A73E8
   HeaderBackgroundColor #E8F0FE
+  FontColor #17365D
 }
 
 enum ProductSize <<enumeration>> {
@@ -25,22 +26,20 @@ enum IngredientUnit <<enumeration>> {
 }
 
 class Category {
-  + id : String
-  + name : String
-  + slug : String
+  + id : String [PK]
+  + name : String [UK]
+  + slug : String [UK]
   + displayOrder : Int
   + createdAt : DateTime
   + updatedAt : DateTime
 }
 
 class Product {
-  + id : String
-  + categoryId : String?
+  + id : String [PK]
+  + categoryId : String? [FK]
   + name : String
   + basePrice : Decimal
   + imageUrl : String?
-  + stock : Int
-  + version : Int
   + isAvailable : Boolean
   + createdAt : DateTime
   + updatedAt : DateTime
@@ -49,9 +48,9 @@ class Product {
 }
 
 class ProductSizePrice {
-  + id : String
-  + productId : String
-  + size : ProductSize
+  + id : String [PK]
+  + productId : String [FK, UK1]
+  + size : ProductSize [UK1]
   + priceAdjustment : Decimal
   --
   + getUnitPrice(basePrice: Decimal) : Decimal
@@ -59,22 +58,24 @@ class ProductSizePrice {
 }
 
 class RecipeIngredient {
-  + productId : String
-  + size : ProductSize
-  + ingredientId : String
+  + productId : String [PK, FK]
+  + size : ProductSize [PK, FK]
+  + ingredientId : String [PK, FK]
   + quantity : Decimal
   --
   + calculateCost(ingredientPrice: Float) : Float
 }
 
 class Ingredient {
-  + id : String
+  + id : String [PK]
   + name : String
-  + nameKey : String
+  + nameKey : String [UK]
   + unit : IngredientUnit
   + stock : Float
   + version : Int
   + price : Float
+  + createdAt : DateTime
+  + updatedAt : DateTime
 }
 
 Category "0..1" -- "0..*" Product : classifies >

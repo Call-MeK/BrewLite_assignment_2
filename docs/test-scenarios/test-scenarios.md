@@ -13,7 +13,7 @@
 
 Tài liệu xác định các kịch bản kiểm thử (`TS-...`) dùng để nghiệm thu hệ thống BrewLite và liên kết trực tiếp trong [Ma trận truy vết](../traceability-matrix.md).
 
-- **Công cụ kiểm thử thực tế:** Node.js built-in test runner (`node:test`) cho cả Backend (`apps/api/test/`, **15 tệp – 49 test**) và Frontend (`apps/web/tests/`, **5 tệp – 10 test**), kèm kịch bản E2E HTTP (`tests/e2e/checkout-flow.test.mjs`, **1 kịch bản**) và PostgreSQL schema cô lập (`PAYMENT_TEST_DATABASE_URL`). Thanh toán kiểm thử qua ZaloPay Sandbox (gateway giả trong unit/integration test CI).
+- **Công cụ kiểm thử thực tế:** Node.js built-in test runner (`node:test`) cho cả Backend (`apps/api/test/`, **14 tệp – 48 test** trên `main` hiện tại; tại mốc báo cáo commit `69180eba` là **15 tệp – 49 test** gồm `request-limits.test.cjs`) và Frontend (`apps/web/tests/`, **5 tệp – 10 test**), kèm kịch bản E2E HTTP (`tests/e2e/checkout-flow.test.mjs`, **1 kịch bản**) và PostgreSQL schema cô lập (`PAYMENT_TEST_DATABASE_URL`). Thanh toán kiểm thử qua ZaloPay Sandbox (gateway giả trong unit/integration test CI).
 - **Ngoài phạm vi kiểm thử tự động UI:** Kiểm thử trình duyệt E2E (Playwright/Cypress) chưa tích hợp vào CI; các luồng UI admin/responsive được kiểm chứng thủ công theo checklist.
 
 ---

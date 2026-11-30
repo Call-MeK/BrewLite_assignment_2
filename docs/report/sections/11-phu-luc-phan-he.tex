@@ -56,7 +56,7 @@ Phân hệ thực đơn là điểm chạm đầu tiên giữa khách hàng và 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.82\textwidth,height=0.45\textheight,keepaspectratio]{../figures/diagrams/ad-loc-san-pham.png}
-\caption{Sequence Diagram: Lọc sản phẩm theo danh mục}
+\caption{Activity Diagram: Lọc sản phẩm theo danh mục}
 \label{fig:ad-catalog}
 \end{figure}
 
@@ -254,7 +254,7 @@ AC-09.6 & Backend từ chối dữ liệu đầu vào \& trạng thái DB sai & 
 \end{table}
 
 \subsection{Mô hình quản lý công thức sản phẩm phía Quản trị (Admin BOM)}
-Bên cạnh giao diện người dùng, quản trị viên thiết lập công thức sản phẩm (\file{ProductRecipe}) liên kết từng kích cỡ với nguyên liệu kho (\file{Ingredient}) để làm cơ sở trừ kho khi đặt hàng:
+Bên cạnh giao diện người dùng, quản trị viên thiết lập công thức sản phẩm (\file{RecipeIngredient} gắn với \file{ProductSizePrice}) liên kết từng kích cỡ với nguyên liệu kho (\file{Ingredient}) để làm cơ sở trừ kho khi đặt hàng:
 
 \begin{figure}[H]
 \centering

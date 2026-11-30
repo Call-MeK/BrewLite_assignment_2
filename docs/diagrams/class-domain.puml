@@ -1,7 +1,25 @@
 @startuml class-domain
+title CLASS DIAGRAM MIỀN NGHIỆP VỤ TỔNG THỂ – BREWLITE (19 MODELS, 9 ENUMS)
 skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam roundcorner 6
+skinparam nodesep 25
+skinparam ranksep 30
 
-enum OrderStatus {
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #24476B
+  HeaderBackgroundColor #E8F0FE
+  FontColor #17365D
+}
+
+' ==========================================
+' PHẦN 1: ENUM, NGƯỜI DÙNG, ĐƠN HÀNG & THANH TOÁN
+' ==========================================
+enum OrderStatus <<enumeration>> {
   PENDING
   PAID
   PREPARING
@@ -11,226 +29,302 @@ enum OrderStatus {
   CANCELLED
 }
 
-enum PaymentMethod {
+enum PaymentMethod <<enumeration>> {
   E_WALLET
   BANK_CARD
 }
 
-enum PaymentStatus {
+enum PaymentStatus <<enumeration>> {
   PENDING
   SUCCESS
   FAILED
 }
 
-enum PaymentSource {
+enum PaymentSource <<enumeration>> {
   MOCK
   ZALOPAY_SANDBOX
 }
 
-enum RefundStatus {
+enum RefundStatus <<enumeration>> {
   NONE
   MANUAL_REQUIRED
 }
 
-enum ProductSize {
+enum ProductSize <<enumeration>> {
   S
   M
   L
 }
 
-enum LoyaltyTransactionType {
+enum LoyaltyTransactionType <<enumeration>> {
   EARNED
   SPENT
   REFUNDED
   REVERSED
 }
 
-enum UserRole {
+enum UserRole <<enumeration>> {
   CUSTOMER
   ADMIN
 }
 
-enum IngredientUnit {
+enum IngredientUnit <<enumeration>> {
   G
   ML
   PIECE
 }
 
 class User {
-  +id: String <<PK>>
-  +email: String <<UK>>
-  +passwordHash: String
-  +fullName: String?
-  +role: UserRole?
-  +loyaltyPoints: Int
-  +createdAt: DateTime
-  +verifyPassword(raw: String): Boolean
-  +adjustPoints(delta: Int): void
-}
-
-class Category {
-  +id: String <<PK>>
-  +name: String <<UK>>
-  +slug: String <<UK>>
-  +displayOrder: Int
-}
-
-class Product {
-  +id: String <<PK>>
-  +categoryId: String <<FK?>>
-  +name: String
-  +basePrice: Decimal
-  +imageUrl: String?
-  +isAvailable: Boolean
-  +getPriceBySize(size: ProductSize): Decimal
-}
-
-class Recipe {
-  +productId: String <<FK>>
-  +size: ProductSize
-  +ingredientId: String <<FK>>
-  +quantity: Decimal
-}
-
-class Ingredient {
-  +id: String <<PK>>
-  +name: String
-  +nameKey: String <<UK>>
-  +unit: IngredientUnit
-  +stock: Float
-  +price: Float
-  +version: Int
-  +reserve(amount: Float): Boolean
-  +restore(amount: Float): void
-}
-
-class Topping {
-  +id: String <<PK>>
-  +name: String <<UK>>
-  +price: Decimal
-  +stock: Int
-  +isAvailable: Boolean
+  + id : String <<PK>>
+  + email : String <<UK>>
+  + passwordHash : String
+  + tokenVersion : Int
+  + role : UserRole?
+  + fullName : String?
+  + loyaltyPoints : Int
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + verifyPassword(raw: String) : Boolean
+  + adjustPoints(delta: Int) : void
 }
 
 class Promotion {
-  +id: String <<PK>>
-  +code: String <<UK>>
-  +description: String?
-  +discountPercent: Int?
-  +discountAmount: Decimal?
-  +maxDiscount: Decimal?
-  +minOrderAmount: Decimal
-  +startDate: DateTime
-  +endDate: DateTime?
-  +isActive: Boolean
-  +calculateDiscount(subtotal: Decimal): Decimal
+  + id : String <<PK>>
+  + code : String <<UK>>
+  + description : String?
+  + discountPercent : Int?
+  + discountAmount : Decimal?
+  + maxDiscount : Decimal?
+  + minOrderAmount : Decimal
+  + startDate : DateTime
+  + endDate : DateTime?
+  + isActive : Boolean
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + calculateDiscount(subtotal: Decimal) : Decimal
 }
 
 class Order {
-  +id: String <<PK>>
-  +orderNumber: Int <<UK>>
-  +userId: String <<FK>>
-  +promotionId: String <<FK?>>
-  +status: OrderStatus
-  +refundStatus: RefundStatus
-  +totalAmount: Decimal
-  +discountAmount: Decimal
-  +finalAmount: Decimal
-  +pointsEarned: Int
-  +version: Int
-  +createdAt: DateTime
-  +canTransitionTo(next: OrderStatus): Boolean
-  +transitionTo(next: OrderStatus): void
-}
-
-class OrderItem {
-  +id: String <<PK>>
-  +orderId: String <<FK>>
-  +productId: String <<FK>>
-  +size: ProductSize
-  +quantity: Int
-  +unitPrice: Decimal
-  +lineTotal: Decimal
-}
-
-class OrderStatusHistory {
-  +id: String <<PK>>
-  +orderId: String <<FK>>
-  +fromStatus: OrderStatus?
-  +toStatus: OrderStatus
-  +changedBy: String?
-  +reason: String?
-  +createdAt: DateTime
+  + id : String <<PK>>
+  + orderNumber : Int <<UK>>
+  + userId : String <<FK>>
+  + promotionId : String? <<FK>>
+  + status : OrderStatus
+  + refundStatus : RefundStatus
+  + totalAmount : Decimal
+  + discountAmount : Decimal
+  + finalAmount : Decimal
+  + pointsEarned : Int
+  + paidAt : DateTime?
+  + version : Int
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + canTransitionTo(next: OrderStatus) : Boolean
+  + transitionTo(next: OrderStatus) : void
 }
 
 class Payment {
-  +id: String <<PK>>
-  +orderId: String <<FK>>
-  +idempotencyKey: String <<UK>>
-  +requestHash: String?
-  +amount: Decimal
-  +method: PaymentMethod
-  +status: PaymentStatus
-  +source: PaymentSource
-  +providerOrderId: String? <<UK>>
-  +providerTransactionId: String? <<UK>>
-  +paymentUrl: String?
-  +createdAt: DateTime
-  +markSuccess(zpTransId: String): void
+  + id : String <<PK>>
+  + orderId : String <<FK>>
+  + idempotencyKey : String <<UK>>
+  + requestHash : String?
+  + amount : Decimal
+  + method : PaymentMethod
+  + status : PaymentStatus
+  + failureReason : String?
+  + transactionRef : String?
+  + source : PaymentSource
+  + providerOrderId : String? <<UK>>
+  + providerTransactionId : String? <<UK>>
+  + paymentUrl : String?
+  + providerAmount : Decimal?
+  + reviewReason : String?
+  + expiresAt : DateTime?
+  + createdAt : DateTime
+  --
+  + markSuccess(zpTransId: String) : void
+}
+
+class OrderStatusHistory {
+  + id : String <<PK>>
+  + orderId : String <<FK>>
+  + fromStatus : OrderStatus?
+  + toStatus : OrderStatus
+  + changedBy : String?
+  + reason : String?
+  + createdAt : DateTime
 }
 
 class LoyaltyTransaction {
-  +id: String <<PK>>
-  +userId: String <<FK>>
-  +orderId: String <<FK?>>
-  +points: Int
-  +type: LoyaltyTransactionType
-  +reason: String
-  +createdAt: DateTime
+  + id : String <<PK>>
+  + userId : String <<FK>>
+  + orderId : String? <<FK>>
+  + points : Int
+  + type : LoyaltyTransactionType
+  + reason : String
+  + createdAt : DateTime
+}
+
+class OrderItem {
+  + id : String <<PK>>
+  + orderId : String <<FK>>
+  + productId : String <<FK>>
+  + size : ProductSize
+  + quantity : Int
+  + unitPrice : Decimal
+  + lineTotal : Decimal
+}
+
+class OrderItemTopping {
+  + id : String <<PK>>
+  + orderItemId : String <<FK>>
+  + toppingId : String <<FK>>
+  + price : Decimal
+}
+
+class OrderIngredient {
+  + orderId : String <<PK, FK>>
+  + ingredientId : String <<PK, FK>>
+  + quantity : Float
+}
+
+' ==========================================
+' PHẦN 2: GIỎ HÀNG, THỰC ĐƠN, CÔNG THỨC (BOM) & KHO
+' ==========================================
+class Cart {
+  + id : String <<PK>>
+  + userId : String? <<UK, FK>>
+  + createdAt : DateTime
+  + updatedAt : DateTime
+}
+
+class CartItem {
+  + id : String <<PK>>
+  + cartId : String <<FK>>
+  + productId : String <<FK>>
+  + quantity : Int
+  + size : ProductSize
+  + toppingIds : String[]
+  + createdAt : DateTime
+  + updatedAt : DateTime
+}
+
+class Category {
+  + id : String <<PK>>
+  + name : String <<UK>>
+  + slug : String <<UK>>
+  + displayOrder : Int
+  + createdAt : DateTime
+  + updatedAt : DateTime
+}
+
+class Product {
+  + id : String <<PK>>
+  + categoryId : String? <<FK>>
+  + name : String
+  + basePrice : Decimal
+  + imageUrl : String?
+  + isAvailable : Boolean
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + getPriceBySize(size: ProductSize) : Decimal
+}
+
+class ProductSizePrice {
+  + id : String <<PK>>
+  + productId : String <<FK, UK1>>
+  + size : ProductSize <<UK1>>
+  + priceAdjustment : Decimal
+}
+
+class RecipeIngredient {
+  + productId : String <<PK, FK>>
+  + size : ProductSize <<PK, FK>>
+  + ingredientId : String <<PK, FK>>
+  + quantity : Decimal
+}
+
+class Topping {
+  + id : String <<PK>>
+  + name : String <<UK>>
+  + price : Decimal
+  + stock : Int
+  + isAvailable : Boolean
+  + createdAt : DateTime
+  + updatedAt : DateTime
+}
+
+class Ingredient {
+  + id : String <<PK>>
+  + name : String
+  + nameKey : String <<UK>>
+  + unit : IngredientUnit
+  + stock : Float
+  + price : Float
+  + version : Int
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + reserve(amount: Float) : Boolean
+  + restore(amount: Float) : void
 }
 
 class StockImport {
-  +id: String <<PK>>
-  +importNumber: Int <<UK>>
-  +supplier: String?
-  +note: String?
-  +totalAmount: Decimal
-  +createdBy: String?
-  +createdAt: DateTime
+  + id : String <<PK>>
+  + importNumber : Int <<UK>>
+  + supplier : String?
+  + note : String?
+  + totalAmount : Decimal
+  + createdBy : String?
+  + createdAt : DateTime
 }
 
 class StockImportItem {
-  +id: String <<PK>>
-  +importId: String <<FK>>
-  +ingredientId: String <<FK>>
-  +quantity: Float
-  +unitPrice: Float
-  +lineTotal: Decimal
+  + id : String <<PK>>
+  + importId : String <<FK>>
+  + ingredientId : String <<FK>>
+  + quantity : Float
+  + unitPrice : Float
+  + lineTotal : Decimal
 }
 
+' ==========================================
+' RELATIONSHIPS
+' ==========================================
 User "1" -- "0..*" Order : places >
 User "1" -- "0..*" LoyaltyTransaction : owns >
-Category "1" -- "0..*" Product : groups >
-Product "1" *-- "1..*" Recipe : defined by >
-Ingredient "1" -- "0..*" Recipe : used in >
-Product "1" -- "0..*" OrderItem : referenced by >
+User "0..1" -- "0..1" Cart : has >
+Cart "1" *-- "0..*" CartItem : contains >
+CartItem "0..*" --> "1" Product : references >
+CartItem ..> Topping : toppingIds[] >
+
+Promotion "0..1" -- "0..*" Order : applies >
 Order "1" *-- "1..*" OrderItem : contains >
+Order "1" *-- "0..*" OrderIngredient : snapshots BOM >
 Order "1" -- "0..*" Payment : paid via >
-Order "0..*" -- "0..1" Promotion : applies >
-Order "1" -- "0..*" LoyaltyTransaction : generates >
+Order "0..1" -- "0..*" LoyaltyTransaction : generates >
 Order "1" *-- "0..*" OrderStatusHistory : logs >
-OrderItem "0..*" -- "0..*" Topping : chosen >
+
+OrderItem "0..*" --> "1" Product : references >
+OrderItem "1" *-- "0..*" OrderItemTopping : includes >
+OrderItemTopping "0..*" --> "1" Topping : references >
+OrderIngredient "0..*" --> "1" Ingredient : reserves >
+
+Category "0..1" -- "0..*" Product : groups >
+Product "1" *-- "1..3" ProductSizePrice : has sizes >
+ProductSizePrice "1" *-- "0..*" RecipeIngredient : defined by >
+RecipeIngredient "0..*" --> "1" Ingredient : uses >
+
 StockImport "1" *-- "1..*" StockImportItem : contains >
-StockImportItem "0..*" -- "1" Ingredient : restocks >
+StockImportItem "0..*" --> "1" Ingredient : restocks >
 
-note bottom of Order
-  Snapshot nguyên liệu đã trừ khi đặt hàng nằm ở bảng nối OrderIngredient
-  (orderId, ingredientId, quantity) — lược bỏ để sơ đồ gọn; khi huỷ đơn,
-  hệ thống hoàn kho từ snapshot này chứ không đọc lại Recipe.
-end note
+legend bottom
+  Ghi chú: Các phương thức trên class mô tả hành vi miền khái niệm; lúc runtime, logic nằm ở NestJS Services và assertOrderTransition().
+  Topping quản lý stock riêng (không trừ qua RecipeIngredient); CartItem lưu mảng toppingIds[] không tạo FK trực tiếp tới Topping.
+end legend
 
-note bottom of Topping
-  Topping hiện quản lý tồn kho riêng (stock), chưa nối vào Ingredient —
-  là hạn chế đã biết của mô hình kho.
-end note
 @enduml

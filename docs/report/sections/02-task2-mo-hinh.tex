@@ -180,7 +180,7 @@ Biểu đồ tuần tự mô tả quy trình lưu định lượng nguyên liệ
 Biểu đồ lớp miền nghiệp vụ (Domain Model) thể hiện cấu trúc thực thể, thuộc tính và mối quan hệ giữa các bảng trong cơ sở dữ liệu PostgreSQL.
 
 \subsubsection{Class Diagram phân hệ Đặt hàng \& Lịch sử đơn}
-Hình~\ref{figA:cd-order} thể hiện các thực thể xoay quanh đơn hàng: \code{User}, \code{Order}, \code{OrderItem}, \code{OrderItemTopping}, \code{OrderStatusHistory}, \code{OrderIngredientUsage}, \code{Payment}, \code{Promotion} và \code{LoyaltyTransaction}.
+Hình~\ref{figA:cd-order} thể hiện các thực thể xoay quanh đơn hàng: \code{User}, \code{Order}, \code{OrderItem}, \code{OrderItemTopping}, \code{OrderStatusHistory}, \code{OrderIngredient}, \code{Payment}, \code{Promotion} và \code{LoyaltyTransaction}.
 
 \begin{figure}[H]
 \centering
@@ -190,7 +190,7 @@ Hình~\ref{figA:cd-order} thể hiện các thực thể xoay quanh đơn hàng:
 \end{figure}
 
 \subsubsection{Class Diagram miền nghiệp vụ tổng thể}
-Sơ đồ lớp toàn hệ thống thể hiện mối quan hệ giữa tất cả 16 model trong schema Prisma, kết nối giữa Thực đơn (Product, Category, ProductSizePrice, Topping), Kho nguyên liệu (Ingredient, ProductRecipe, ToppingRecipe), và Giao dịch đơn hàng.
+Sơ đồ lớp toàn hệ thống thể hiện mối quan hệ giữa tất cả 19 model trong schema Prisma, kết nối giữa Thực đơn \& Giỏ hàng (Category, Product, ProductSizePrice, Topping, Cart, CartItem), Kho nguyên liệu \& Công thức (Ingredient, RecipeIngredient, StockImport, StockImportItem), và Giao dịch đơn hàng (Order, OrderItem, OrderItemTopping, OrderIngredient, OrderStatusHistory, Payment, Promotion, LoyaltyTransaction).
 
 \begin{figure}[H]
 \centering

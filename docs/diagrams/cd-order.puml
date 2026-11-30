@@ -1,62 +1,178 @@
 @startuml
-skinparam classBackgroundColor White
-skinparam classBorderColor Black
-skinparam arrowColor Black
+title CLASS DIAGRAM: PHÂN HỆ ĐẶT HÀNG VÀ LỊCH SỬ ĐƠN (ORDER DOMAIN MODEL)
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam classAttributeIconSize 0
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #24476B
+  HeaderBackgroundColor #E8F0FE
+  FontColor #17365D
+}
+
+enum OrderStatus <<enumeration>> {
+  PENDING
+  PAID
+  PREPARING
+  READY
+  COMPLETED
+  PAYMENT_FAILED
+  CANCELLED
+}
+
+enum RefundStatus <<enumeration>> {
+  NONE
+  MANUAL_REQUIRED
+}
+
+enum ProductSize <<enumeration>> {
+  S
+  M
+  L
+}
+
+enum PaymentMethod <<enumeration>> {
+  E_WALLET
+  BANK_CARD
+}
+
+enum PaymentStatus <<enumeration>> {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PaymentSource <<enumeration>> {
+  MOCK
+  ZALOPAY_SANDBOX
+}
+
+enum LoyaltyTransactionType <<enumeration>> {
+  EARNED
+  SPENT
+  REFUNDED
+  REVERSED
+}
 
 class User {
-  - id: String
-  - fullName: String
-  - email: String
-  - loyaltyPoints: Int
-}
-
-class Order {
-  - id: String
-  - orderNumber: Int
-  - status: OrderStatus
-  - totalAmount: Double
-  - finalAmount: Double
-  - createdAt: DateTime
-}
-
-class OrderItem {
-  - id: String
-  - size: String
-  - quantity: Int
-  - unitPrice: Double
-  - lineTotal: Double
-}
-
-class Product {
-  - id: String
-  - name: String
-  - basePrice: Double
-}
-
-class Topping {
-  - id: String
-  - name: String
-  - price: Double
+  + id : String [PK]
+  + email : String [UK]
+  + fullName : String?
+  + loyaltyPoints : Int
 }
 
 class Promotion {
-  - id: String
-  - code: String
-  - discountPercent: Double
+  + id : String [PK]
+  + code : String [UK]
+  + discountPercent : Int?
+  {field} + discountAmount : Decimal(12,0)?
+  {field} + maxDiscount : Decimal(12,0)?
+  {field} + minOrderAmount : Decimal(12,0)
+  + startDate : DateTime
+  + endDate : DateTime?
+  + isActive : Boolean
+}
+
+class Order {
+  + id : String [PK]
+  + orderNumber : Int [UK]
+  + userId : String [FK]
+  + promotionId : String? [FK]
+  + status : OrderStatus
+  + refundStatus : RefundStatus
+  {field} + totalAmount : Decimal(12,0)
+  {field} + discountAmount : Decimal(12,0)
+  {field} + finalAmount : Decimal(12,0)
+  + pointsEarned : Int
+  + paidAt : DateTime?
+  + version : Int
+  + createdAt : DateTime
+}
+
+class OrderItem {
+  + id : String [PK]
+  + orderId : String [FK]
+  + productId : String [FK]
+  + size : ProductSize
+  + quantity : Int
+  {field} + unitPrice : Decimal(12,0)
+  {field} + lineTotal : Decimal(12,0)
+}
+
+class OrderItemTopping {
+  + id : String [PK]
+  + orderItemId : String [FK]
+  + toppingId : String [FK]
+  {field} + price : Decimal(12,0)
+}
+
+class OrderIngredient {
+  + orderId : String [PK, FK]
+  + ingredientId : String [PK, FK]
+  + quantity : Float
 }
 
 class OrderStatusHistory {
-  - fromStatus: String
-  - toStatus: String
-  - changedBy: String
-  - createdAt: DateTime
+  + id : String [PK]
+  + orderId : String [FK]
+  + fromStatus : OrderStatus?
+  + toStatus : OrderStatus
+  + changedBy : String?
+  + reason : String?
+  + createdAt : DateTime
 }
 
-' Mối quan hệ thực tế giữa các lớp
-User "1" --> "0..*" Order : đặt hàng
-Order "1" *-- "1..*" OrderItem : gồm các món
-OrderItem "0..*" --> "1" Product : là sản phẩm
-OrderItem "0..*" --> "0..*" Topping : chọn thêm
-Order "1" *-- "0..*" OrderStatusHistory : theo dõi trạng thái
-Order "0..*" --> "0..1" Promotion : áp dụng mã
+class Payment {
+  + id : String [PK]
+  + orderId : String [FK]
+  + idempotencyKey : String [UK]
+  {field} + amount : Decimal(12,0)
+  + method : PaymentMethod
+  + status : PaymentStatus
+  + source : PaymentSource
+  + providerOrderId : String? [UK]
+  + providerTransactionId : String? [UK]
+  {field} + providerAmount : Decimal(12,0)?
+  + reviewReason : String?
+  + expiresAt : DateTime?
+  + createdAt : DateTime
+}
+
+class LoyaltyTransaction {
+  + id : String [PK]
+  + userId : String [FK]
+  + orderId : String? [FK]
+  + points : Int
+  + type : LoyaltyTransactionType
+  + reason : String
+  + createdAt : DateTime
+}
+
+class Product {
+  + id : String [PK]
+  + name : String
+  {field} + basePrice : Decimal(12,0)
+}
+
+class Topping {
+  + id : String [PK]
+  + name : String [UK]
+  {field} + price : Decimal(12,0)
+}
+
+User "1" --> "0..*" Order : places >
+User "1" --> "0..*" LoyaltyTransaction : owns >
+Promotion "0..1" --> "0..*" Order : applies >
+Order "1" *-- "1..*" OrderItem : contains >
+Order "1" *-- "0..*" OrderIngredient : snapshots BOM >
+Order "1" *-- "0..*" OrderStatusHistory : audits >
+Order "1" *-- "0..*" Payment : pays (1-N retry) >
+Order "0..1" --> "0..*" LoyaltyTransaction : triggers >
+OrderItem "0..*" --> "1" Product : product >
+OrderItem "1" *-- "0..*" OrderItemTopping : includes >
+OrderItemTopping "0..*" --> "1" Topping : topping >
+
 @enduml

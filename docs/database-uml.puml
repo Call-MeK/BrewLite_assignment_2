@@ -4,13 +4,15 @@ skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam defaultFontName Arial
+skinparam defaultFontSize 12
 skinparam roundcorner 6
 
 skinparam class {
   BackgroundColor #FFFFFF
   BorderColor #24476B
-  HeaderBackgroundColor #17365D
-  HeaderFontColor #FFFFFF
+  HeaderBackgroundColor #E8F0FE
+  FontColor #17365D
+  AttributeFontColor #1A1A1A
 }
 
 ' ==========================================
@@ -99,7 +101,7 @@ class "Product (products)" as Product {
   + id : String [PK] <<cuid>>
   + category_id : String? [FK]
   + name : String
-  + base_price : Decimal(12,0)
+  {field} + base_price : Decimal(12,0)
   + image_url : String?
   + is_available : Boolean = true
   + created_at : DateTime
@@ -108,14 +110,16 @@ class "Product (products)" as Product {
 
 class "ProductSizePrice (product_size_prices)" as ProductSizePrice {
   + id : String [PK] <<cuid>>
-  + product_id : String [FK]
-  + size : ProductSize
-  + price_adjustment : Decimal(12,0) = 0
+  + product_id : String [FK, UK1]
+  + size : ProductSize [UK1]
+  {field} + price_adjustment : Decimal(12,0) = 0
+  --
+  <<UK1: @@unique([product_id, size])>>
 }
 
 class "Ingredient (ingredients)" as Ingredient {
   + id : String [PK] <<cuid>>
-  + name : String
+  {field} + name : String @VarChar(100)
   + name_key : String [UK]
   + unit : IngredientUnit
   + stock : Float = 0
@@ -128,33 +132,33 @@ class "Ingredient (ingredients)" as Ingredient {
 class "RecipeIngredient (recipe_ingredients)" as RecipeIngredient {
   + product_id : String [PK, FK]
   + size : ProductSize [PK, FK]
-  + ingredient_id : String [PK, FK]
-  + quantity : Decimal(12,3)
+  + ingredient_id : String [PK, FK, IDX]
+  {field} + quantity : Decimal(12,3)
 }
 
 class "StockImport (stock_imports)" as StockImport {
   + id : String [PK] <<cuid>>
   + import_number : Int [UK] <<autoincrement>>
-  + supplier : String?
-  + note : String?
-  + total_amount : Decimal(14,0) = 0
-  + created_by : String?
-  + created_at : DateTime
+  {field} + supplier : String? @VarChar(120)
+  {field} + note : String? @VarChar(500)
+  {field} + total_amount : Decimal(14,0) = 0
+  {field} + created_by : String? @VarChar(160)
+  + created_at : DateTime [IDX]
 }
 
 class "StockImportItem (stock_import_items)" as StockImportItem {
   + id : String [PK] <<cuid>>
-  + import_id : String [FK]
-  + ingredient_id : String [FK]
+  + import_id : String [FK, IDX]
+  + ingredient_id : String [FK, IDX]
   + quantity : Float
   + unit_price : Float
-  + line_total : Decimal(14,0)
+  {field} + line_total : Decimal(14,0)
 }
 
 class "Topping (toppings)" as Topping {
   + id : String [PK] <<cuid>>
   + name : String [UK]
-  + price : Decimal(12,0)
+  {field} + price : Decimal(12,0)
   + stock : Int = 100
   + is_available : Boolean = true
   + created_at : DateTime
@@ -166,9 +170,9 @@ class "Promotion (promotions)" as Promotion {
   + code : String [UK]
   + description : String?
   + discount_percent : Int?
-  + discount_amount : Decimal(12,0)?
-  + max_discount : Decimal(12,0)?
-  + min_order_amount : Decimal(12,0) = 0
+  {field} + discount_amount : Decimal(12,0)?
+  {field} + max_discount : Decimal(12,0)?
+  {field} + min_order_amount : Decimal(12,0) = 0
   + start_date : DateTime
   + end_date : DateTime?
   + is_active : Boolean = true
@@ -179,13 +183,13 @@ class "Promotion (promotions)" as Promotion {
 class "Order (orders)" as Order {
   + id : String [PK] <<cuid>>
   + order_number : Int [UK] <<autoincrement>>
-  + user_id : String [FK]
+  + user_id : String [FK, IDX]
   + promotion_id : String? [FK]
-  + status : OrderStatus = PENDING
+  + status : OrderStatus = PENDING [IDX]
   + refund_status : RefundStatus = NONE
-  + total_amount : Decimal(12,0)
-  + discount_amount : Decimal(12,0) = 0
-  + final_amount : Decimal(12,0)
+  {field} + total_amount : Decimal(12,0)
+  {field} + discount_amount : Decimal(12,0) = 0
+  {field} + final_amount : Decimal(12,0)
   + points_earned : Int = 0
   + paid_at : DateTime?
   + version : Int = 0 <<StateLock>>
@@ -201,44 +205,44 @@ class "OrderIngredient (order_ingredients)" as OrderIngredient {
 
 class "OrderItem (order_items)" as OrderItem {
   + id : String [PK] <<cuid>>
-  + order_id : String [FK]
+  + order_id : String [FK, IDX]
   + product_id : String [FK]
   + size : ProductSize = M
   + quantity : Int = 1
-  + unit_price : Decimal(12,0)
-  + line_total : Decimal(12,0)
+  {field} + unit_price : Decimal(12,0)
+  {field} + line_total : Decimal(12,0)
 }
 
 class "OrderItemTopping (order_item_toppings)" as OrderItemTopping {
   + id : String [PK] <<cuid>>
   + order_item_id : String [FK]
   + topping_id : String [FK]
-  + price : Decimal(12,0)
+  {field} + price : Decimal(12,0)
 }
 
 class "Payment (payments)" as Payment {
   + id : String [PK] <<cuid>>
-  + order_id : String [FK]
+  + order_id : String [FK, IDX]
   + idempotency_key : String [UK]
   + request_hash : String?
-  + amount : Decimal(12,0)
+  {field} + amount : Decimal(12,0)
   + method : PaymentMethod
   + status : PaymentStatus = PENDING
   + failure_reason : String?
   + transaction_ref : String?
-  + source : PaymentSource = ZALOPAY_SANDBOX
+  + source : PaymentSource = ZALOPAY_SANDBOX [IDX]
   + provider_order_id : String? [UK]
   + provider_transaction_id : String? [UK]
   + payment_url : String?
-  + provider_amount : Decimal(12,0)?
+  {field} + provider_amount : Decimal(12,0)?
   + review_reason : String?
   + expires_at : DateTime?
-  + created_at : DateTime
+  + created_at : DateTime [IDX]
 }
 
 class "LoyaltyTransaction (loyalty_transactions)" as LoyaltyTransaction {
   + id : String [PK] <<cuid>>
-  + user_id : String [FK]
+  + user_id : String [FK, IDX]
   + order_id : String? [FK]
   + points : Int
   + type : LoyaltyTransactionType
@@ -248,7 +252,7 @@ class "LoyaltyTransaction (loyalty_transactions)" as LoyaltyTransaction {
 
 class "OrderStatusHistory (order_status_history)" as OrderStatusHistory {
   + id : String [PK] <<cuid>>
-  + order_id : String [FK]
+  + order_id : String [FK, IDX]
   + from_status : OrderStatus?
   + to_status : OrderStatus
   + changed_by : String?
@@ -275,30 +279,35 @@ class "CartItem (cart_items)" as CartItem {
 }
 
 ' ==========================================
-' RELATIONSHIPS
+' RELATIONSHIPS (khớp FK & onDelete Prisma)
 ' ==========================================
-Category "1" o-- "0..*" Product : classifies
-Product "1" *-- "1..*" ProductSizePrice : sizes
-ProductSizePrice "1" *-- "0..*" RecipeIngredient : defines
-Ingredient "1" <-- "0..*" RecipeIngredient : used_in
-StockImport "1" *-- "1..*" StockImportItem : contains
-Ingredient "1" <-- "0..*" StockImportItem : restocks
+Category "0..1" o-- "0..*" Product : classifies
+Product "1" *-- "0..*" ProductSizePrice : sizes [Cascade]
+ProductSizePrice "1" *-- "0..*" RecipeIngredient : defines [Cascade]
+Ingredient "1" <-- "0..*" RecipeIngredient : used_in [Restrict]
+StockImport "1" *-- "0..*" StockImportItem : contains [Cascade]
+Ingredient "1" <-- "0..*" StockImportItem : restocks [Restrict]
 
 User "1" *-- "0..*" Order : places
 User "1" *-- "0..*" LoyaltyTransaction : owns
-User "1" o-- "0..1" Cart : has
-Cart "1" *-- "0..*" CartItem : items
+User "0..1" o-- "0..1" Cart : has
+Cart "1" *-- "0..*" CartItem : items [Cascade]
 Product "1" <-- "0..*" CartItem : references
 
-Promotion "1" o-- "0..*" Order : applies
-Order "1" *-- "1..*" OrderItem : contains
-Order "1" *-- "0..*" OrderIngredient : snapshots_bom
-Ingredient "1" <-- "0..*" OrderIngredient : reserved_by
-Order "1" *-- "0..*" Payment : payments (1-N retry)
-Order "1" *-- "0..*" OrderStatusHistory : audits
-Order "1" o-- "0..*" LoyaltyTransaction : triggers
+Promotion "0..1" o-- "0..*" Order : applies
+Order "1" *-- "0..*" OrderItem : contains [Cascade]
+Order "1" *-- "0..*" OrderIngredient : snapshots_bom [Cascade]
+Ingredient "1" <-- "0..*" OrderIngredient : reserved_by [Restrict]
+Order "1" *-- "0..*" Payment : payments [Cascade]
+Order "1" *-- "0..*" OrderStatusHistory : audits [Cascade]
+Order "0..1" o-- "0..*" LoyaltyTransaction : triggers
 Product "1" <-- "0..*" OrderItem : references
-OrderItem "1" *-- "0..*" OrderItemTopping : includes
+OrderItem "1" *-- "0..*" OrderItemTopping : includes [Cascade]
 Topping "1" <-- "0..*" OrderItemTopping : references
+
+note bottom of CartItem
+  topping_ids : String[] là mảng ID tham chiếu logic tới Topping (không tạo FK trong PostgreSQL).
+  Payment có composite @@index([source, created_at]); ProductSizePrice có @@unique([product_id, size]).
+end note
 
 @enduml

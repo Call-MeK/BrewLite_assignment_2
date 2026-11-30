@@ -10,6 +10,7 @@ skinparam class {
   BackgroundColor #FFFFFF
   BorderColor #1A73E8
   HeaderBackgroundColor #E8F0FE
+  FontColor #17365D
 }
 
 enum ProductSize <<enumeration>> {
@@ -19,14 +20,14 @@ enum ProductSize <<enumeration>> {
 }
 
 class User {
-  + id : String
-  + email : String
+  + id : String [PK]
+  + email : String [UK]
   + fullName : String?
   + loyaltyPoints : Int
 }
 
 class Product {
-  + id : String
+  + id : String [PK]
   + name : String
   + basePrice : Decimal
   + imageUrl : String?
@@ -34,23 +35,23 @@ class Product {
 }
 
 class ProductSizePrice {
-  + id : String
-  + productId : String
-  + size : ProductSize
+  + id : String [PK]
+  + productId : String [FK, UK1]
+  + size : ProductSize [UK1]
   + priceAdjustment : Decimal
 }
 
 class Topping {
-  + id : String
-  + name : String
+  + id : String [PK]
+  + name : String [UK]
   + price : Decimal
   + stock : Int
   + isAvailable : Boolean
 }
 
 class Cart {
-  + id : String
-  + userId : String?
+  + id : String [PK]
+  + userId : String? [UK, FK]
   + createdAt : DateTime
   + updatedAt : DateTime
   --
@@ -60,12 +61,14 @@ class Cart {
 }
 
 class CartItem {
-  + id : String
-  + cartId : String
-  + productId : String
+  + id : String [PK]
+  + cartId : String [FK]
+  + productId : String [FK]
   + size : ProductSize
   + toppingIds : List<String>
   + quantity : Int
+  + createdAt : DateTime
+  + updatedAt : DateTime
   --
   + lineTotal() : Decimal
   + updateQuantity(qty: Int) : void
@@ -78,6 +81,11 @@ CartItem "0..*" --> "1" Product : references >
 Product "1" *-- "1..3" ProductSizePrice : has sizes >
 ProductSizePrice ..> ProductSize : uses
 CartItem ..> ProductSize : uses
-CartItem "0..*" o-- "0..3" Topping : includes >
+CartItem ..> Topping : logical ref via toppingIds[] >
+
+note right of CartItem
+  Trong PostgreSQL, topping_ids là cột String[]
+  (tối đa 3 topping), không tạo FK trực tiếp tới Topping.
+end note
 
 @enduml

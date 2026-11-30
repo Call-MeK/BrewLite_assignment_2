@@ -31,12 +31,12 @@ Quy ước cột **Test**: mã `TS-...` là kịch bản trong [test-scenarios.m
 | Mã yêu cầu | Thuộc tính | Thiết kế / Cách kiểm chứng | Bằng chứng |
 |---|---|---|---|
 | **NFR-01** | Hiệu năng | Index Prisma; đo 5 lượt trên production sau khi dịch vụ đã thức | Trung vị `81–182 ms`, tối đa `194 ms` (`< 500 ms`); đo thủ công bằng Postman |
-| **NFR-02** | Bảo mật | JWT + role guard (`JwtAuthGuard`, `AdminGuard`), `bcrypt`, DTO validation, `timingSafeEqual` cho MAC ZaloPay | `auth-profile.test.cjs`, `orders-integration.test.cjs` (`401`/`403`/`404`), `core-flow.test.cjs`, `request-limits.test.cjs` |
+| **NFR-02** | Bảo mật | JWT + role guard (`JwtAuthGuard`, `AdminGuard`), `bcrypt`, DTO validation, `timingSafeEqual` cho MAC ZaloPay | `auth-profile.test.cjs`, `orders-integration.test.cjs` (`401`/`403`/`404`), `core-flow.test.cjs` (`request-limits.test.cjs` ở mốc `69180eba`) |
 | **NFR-03** | Tương thích | Tailwind responsive; kiểm tra `390×844` và `1440×900` | 14 ảnh trong báo cáo (16 ảnh nguồn tại `docs/figures/as2/`); kiểm thủ công trên Chromium |
 | **NFR-04** | Toàn vẹn dữ liệu | Transaction `Serializable`, optimistic lock (`version`), UNIQUE `Idempotency-Key` | `orders.test.cjs`, `orders-integration.test.cjs`, `payment-idempotency.test.cjs`, `ingredient-reservation.test.cjs` |
 | **NFR-05** | Khả dụng | Trạng thái Loading/Empty/Error; hộp thoại xác nhận thao tác nguy hiểm | Ảnh giao diện trong báo cáo & `TS-NFR-05` (thủ công) |
 | **NFR-06** | Bảo trì | TypeScript strict, 9 domain module, tài liệu DB/Kiến trúc/ADR/UML | `npm run build` (type check), `docs/` (`architecture/`, `diagrams/`, `database-design.md`) |
-| **NFR-07** | Kiểm thử | 49 test backend + 10 test frontend + 1 E2E HTTP; build/lint trong CI; CD chạy sau CI xanh | `.github/workflows/ci.yml`, `.github/workflows/cd.yml` |
+| **NFR-07** | Kiểm thử | 48 test backend (`14` tệp trên `main`; `49` test / `15` tệp ở mốc `69180eba`) + 10 test frontend + 1 E2E HTTP; build/lint trong CI; CD chạy sau CI xanh | `.github/workflows/ci.yml`, `.github/workflows/cd.yml` |
 | **NFR-08** | Cấu hình | Biến môi trường, `.env.example`, `.gitignore` chặn commit secret | `.gitignore`, `.env.example`; review thủ công |
 | **NFR-09** | Khả năng triển khai | `docker compose up --build -d`; HTTPS; `/api/v1/health`; CD tự động | `docker-compose.yml`, [deployment.md](deployment.md), `.github/workflows/cd.yml`, URL production |
 

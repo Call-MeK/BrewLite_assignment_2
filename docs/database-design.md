@@ -30,14 +30,14 @@ Tài liệu này đặc tả toàn bộ lược đồ cơ sở dữ liệu Postg
 | Model | Bảng DB | Khóa & Trường trọng yếu | Vai trò |
 |---|---|---|---|
 | `User` | `users` | `id` (PK), `email` (UK), `password_hash`, `token_version`, `role` (`UserRole?`), `full_name?`, `loyalty_points` | Tài khoản khách/admin, đổi mật khẩu tăng `tokenVersion` vô hiệu JWT cũ |
-| `Cart` | `carts` | `id` (PK), `user_id` (UK, FK → `users.id`) | Lưu cấu trúc giỏ hàng gắn người dùng phía server |
+| `Cart` | `carts` | `id` (PK), `user_id?` (UK, FK → `users.id`) | Lưu cấu trúc giỏ hàng gắn người dùng phía server |
 | `CartItem` | `cart_items` | `id` (PK), `cart_id` (FK), `product_id` (FK), `size`, `quantity`, `topping_ids` (`String[]`) | Các dòng món trong giỏ server |
 
 ### 2.2. Thực đơn, Nguyên liệu & Công thức (BOM)
 | Model | Bảng DB | Khóa & Trường trọng yếu | Vai trò |
 |---|---|---|---|
 | `Category` | `categories` | `id` (PK), `name` (UK), `slug` (UK), `display_order` | Phân loại đồ uống (`Cà phê`, `Trà & Trái cây`) |
-| `Product` | `products` | `id` (PK), `category_id` (FK), `name`, `base_price` (`Decimal(12,0)`), `image_url?`, `is_available` | Danh mục món uống và giá gốc |
+| `Product` | `products` | `id` (PK), `category_id?` (FK), `name`, `base_price` (`Decimal(12,0)`), `image_url?`, `is_available` | Danh mục món uống và giá gốc |
 | `ProductSizePrice` | `product_size_prices` | `id` (PK), `[product_id, size]` (UK), `price_adjustment` (`Decimal(12,0)`) | Phụ thu theo size `S`/`M`/`L` |
 | `Topping` | `toppings` | `id` (PK), `name` (UK), `price` (`Decimal(12,0)`), `stock`, `is_available` | Danh mục topping chọn thêm (quản lý `stock` riêng) |
 | `Ingredient` | `ingredients` | `id` (PK), `name`, `name_key` (UK), `unit` (`IngredientUnit`), `stock`, `version`, `price` | Nguyên liệu kho; dùng `version` cho optimistic locking |
