@@ -1,0 +1,20 @@
+$kind: http-request
+description: Rejects empty PATCH body on cart item update (400 Bad Request).
+url: '{{baseUrl}}/cart/items/{{cartItemId}}'
+method: PATCH
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: '{}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Empty update payload returns 400', function () {
+          pm.response.to.have.status(400);
+      });

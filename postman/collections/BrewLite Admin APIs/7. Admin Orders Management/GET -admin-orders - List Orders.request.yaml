@@ -1,0 +1,30 @@
+$kind: http-request
+name: 'GET /admin/orders - List Orders Filtered By Status'
+description: Lists orders with pagination and status=PENDING filter, verifying customer summary fields.
+url: '{{baseUrl}}/admin/orders?page=1&limit=10&status=PENDING'
+method: GET
+order: 2000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: limit
+    value: '10'
+  - key: status
+    value: PENDING
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Admin orders list returns 200 with created order', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.items).to.be.an('array').and.not.empty;
+          pm.expect(data.pagination).to.have.all.keys('page', 'limit', 'total', 'totalPages', 'hasNextPage');
+          const orderId = pm.collectionVariables.get('orderId');
+          const found = data.items.find(function (o) { return o.id === orderId; });
+          pm.expect(found).to.exist;
+          pm.expect(found.customer).to.have.property('email');
+      });

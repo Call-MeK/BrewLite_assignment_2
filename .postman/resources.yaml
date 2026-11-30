@@ -1,10 +1,16 @@
 workspace:
   id: 91851b3a-3e86-4816-8268-a4a383dede9f
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
 cloudResources:
   collections:
+    ../postman/collections/BrewLite - All In One E2E Test Suite: 59115983-2053fe5a-b8ac-4f16-aa4a-1477fd4d5307
+    ../postman/collections/BrewLite - Customer APIs: 59115983-9eb650ca-afc9-4352-a57d-2a6e77982eca
+    ../postman/collections/BrewLite Admin APIs: 59115983-5f850800-76ee-4131-9132-b7a85c4caf7d
+    ../postman/collections/BrewLite Performance Tests: 59115983-71faf64b-7477-4f72-bebc-4a79d30f2f6f
     ../postman/collections/payment: 59115983-68f33123-f1c1-4da7-90da-a5194c2d802e
   environments:
-    ../postman/environments/BrewLite Local.environment.yaml: 59115983-c1c750d4-9f18-4977-8e53-a10eec5f231b
+    ../postman/environments/BrewLite Environment.environment.yaml: 59115983-2cfdf289-6dcf-4dd3-af0d-9fa34eb97a8d
   mocks:
     ../postman/mocks/new-mock/config.yaml: 01a171fe-3fc4-76d0-bda9-9de38f4c74ea
   globals:

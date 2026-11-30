@@ -1,0 +1,27 @@
+$kind: http-request
+description: Rejects adding toppings to a coffee product (400 Bad Request).
+url: '{{baseUrl}}/cart/items'
+method: POST
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "cartId": "{{cartId}}",
+      "productId": "{{coffeeProductId}}",
+      "quantity": 1,
+      "size": "M",
+      "toppingIds": ["{{toppingId}}"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Coffee with toppings is rejected (400)', function () {
+          pm.response.to.have.status(400);
+      });

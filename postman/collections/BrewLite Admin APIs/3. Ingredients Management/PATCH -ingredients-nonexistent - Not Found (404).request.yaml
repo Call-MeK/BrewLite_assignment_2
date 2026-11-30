@@ -1,0 +1,24 @@
+$kind: http-request
+name: 'PATCH /ingredients/nonexistent - Not Found (404)'
+description: Verifies updating a non-existent ingredient returns 404 Not Found.
+url: '{{baseUrl}}/ingredients/nonexistent-ingredient-999'
+method: PATCH
+order: 7000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "stock": 100
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Nonexistent ingredient PATCH returns 404', function () {
+          pm.response.to.have.status(404);
+      });

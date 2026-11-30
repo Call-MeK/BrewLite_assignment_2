@@ -1,0 +1,3 @@
+$kind: collection
+description: ZaloPay sandbox payment config, creation with Idempotency-Key, query order payments, and sync/cancel operations.
+order: 7000

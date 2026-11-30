@@ -1,0 +1,3 @@
+$kind: collection
+description: Admin recipes catalog, ingredient CRUD, conflict checks (duplicate name, unit/delete in-use), size recipes, and cleanup.
+order: 5000

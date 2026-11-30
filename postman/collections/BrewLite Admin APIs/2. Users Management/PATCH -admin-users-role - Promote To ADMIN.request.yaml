@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'PATCH /admin/users/{{testUserId}}/role - Promote To ADMIN'
+description: Promotes the temporary test customer to ADMIN (200).
+url: '{{baseUrl}}/admin/users/{{testUserId}}/role'
+method: PATCH
+order: 4000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "role": "ADMIN"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('User promoted to ADMIN (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.role).to.eql('ADMIN');
+      });

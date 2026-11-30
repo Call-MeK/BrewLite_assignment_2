@@ -1,0 +1,20 @@
+$kind: http-request
+description: Fetches active promotion codes and verifies seeded WELCOME10 and GIAM15K vouchers.
+url: '{{baseUrl}}/orders/promotions'
+method: GET
+order: 2000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Active promotions returned as array with seeded codes', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data).to.be.an('array');
+          const codes = json.data.map(function (p) { return p.code; });
+          pm.expect(codes).to.include.members(['WELCOME10', 'GIAM15K']);
+      });

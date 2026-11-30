@@ -1,0 +1,21 @@
+$kind: http-request
+description: Verifies global exception filter response envelope on an unknown route (404).
+url: '{{baseUrl}}/non-existent-route-check'
+method: GET
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Unknown route returns 404 Not Found', function () {
+          pm.response.to.have.status(404);
+      });
+
+      pm.test('Error response matches AllExceptionsFilter envelope', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.false;
+          pm.expect(json.statusCode).to.eql(404);
+          pm.expect(json).to.have.property('error');
+          pm.expect(json).to.have.property('message');
+          pm.expect(json).to.have.property('path');
+      });

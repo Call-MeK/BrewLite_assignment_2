@@ -1,0 +1,25 @@
+$kind: http-request
+name: 5.4 GET Inspect Cart Contents (/cart/{{userId}})
+url: "{{baseUrl}}/cart/{{userId}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Cart has active items", function () {
+          var json = pm.response.json();
+          var cart = json.data || json;
+          var items = cart.items || [];
+          pm.expect(items.length).to.be.above(0);
+          if (items.length > 0 && items[0].id) {
+              pm.environment.set("cartItemId", items[0].id);
+              pm.collectionVariables.set("cartItemId", items[0].id);
+          }
+      });
+    language: text/javascript
+order: 4000

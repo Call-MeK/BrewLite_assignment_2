@@ -1,0 +1,12 @@
+$kind: http-request
+description: Verifies protected auth profile endpoint rejects unauthenticated calls (401).
+url: '{{baseUrl}}/auth/me'
+method: GET
+order: 7000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Unauthenticated GET /auth/me returns 401', function () {
+          pm.response.to.have.status(401);
+      });

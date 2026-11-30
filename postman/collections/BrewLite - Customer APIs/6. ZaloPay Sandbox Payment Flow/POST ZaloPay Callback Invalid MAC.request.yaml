@@ -1,0 +1,28 @@
+$kind: http-request
+description: Tests ZaloPay callback endpoint rejects invalid HMAC signature outside TransformInterceptor format.
+url: '{{baseUrl}}/payments/zalopay/callback'
+method: POST
+order: 8000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "data": "{\"app_id\":2554,\"app_trans_id\":\"261130_00000000000000000000000000000000\",\"zp_trans_id\":123456,\"amount\":45000}",
+      "mac": "0000000000000000000000000000000000000000000000000000000000000000",
+      "type": 1
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Callback responds with HTTP 200 and ZaloPay envelope', function () {
+          pm.response.to.have.status(200);
+          const json = pm.response.json();
+          pm.expect(json).to.have.property('return_code');
+          pm.expect(json).to.have.property('return_message');
+          const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+          pm.expect(json.return_code).to.eql(enabled ? -1 : 0);
+      });

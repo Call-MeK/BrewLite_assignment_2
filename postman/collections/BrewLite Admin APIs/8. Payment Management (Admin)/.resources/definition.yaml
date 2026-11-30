@@ -1,0 +1,3 @@
+$kind: collection
+description: Admin payment overview, search/REVIEW filters, metrics summary, invalid date/limit checks, and transaction detail.
+order: 8000

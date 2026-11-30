@@ -1,0 +1,17 @@
+$kind: http-request
+description: Verifies the customer cart is empty after clear.
+url: '{{baseUrl}}/cart/{{userId}}'
+method: GET
+order: 10000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Cleared cart has 0 items (200)', function () {
+          pm.response.to.have.status(200);
+          const json = pm.response.json();
+          pm.expect(json.data.items).to.be.an('array').with.lengthOf(0);
+      });

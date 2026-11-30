@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'GET /products - Pick Sellable Product For Admin Order Test'
+description: Finds an available product with size M so temp customer can place a test order.
+url: '{{baseUrl}}/products'
+method: GET
+order: 500
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Sellable product extracted (200)', function () {
+          pm.response.to.have.status(200);
+          const list = pm.response.json().data;
+          const sellable = list.find(function (p) {
+              return p.isAvailable && Array.isArray(p.sizePrices) &&
+                  p.sizePrices.some(function (s) { return s.size === 'M' && s.isAvailable && s.availableQuantity > 0; });
+          }) || list[0];
+          pm.expect(sellable).to.exist;
+          pm.collectionVariables.set('sellableProductId', sellable.id);
+      });

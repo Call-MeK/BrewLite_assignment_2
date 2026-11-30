@@ -1,0 +1,18 @@
+$kind: http-request
+description: Verifies 404 Not Found when requesting a non-existent product ID.
+url: '{{baseUrl}}/products/nonexistent-product-id-999'
+method: GET
+order: 5000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 404', function () {
+          pm.response.to.have.status(404);
+      });
+
+      pm.test('Error envelope returned for missing product', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.false;
+          pm.expect(json.statusCode).to.eql(404);
+      });

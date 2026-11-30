@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'GET /admin/recipes/{{newProductId}}/XL - Invalid Size (400)'
+description: Rejects invalid ProductSize enum (XL) in recipe route params (400).
+url: '{{baseUrl}}/admin/recipes/{{newProductId}}/XL'
+method: GET
+order: 3500
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid size XL returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

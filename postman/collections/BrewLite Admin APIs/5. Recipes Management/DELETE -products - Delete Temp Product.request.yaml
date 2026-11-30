@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'DELETE /products/{{newProductId}} - Delete Temp Product (Cleanup)'
+description: Deletes the temporary product created in Products Management.
+url: '{{baseUrl}}/products/{{newProductId}}'
+method: DELETE
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Temp product deleted (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().success).to.be.true;
+      });

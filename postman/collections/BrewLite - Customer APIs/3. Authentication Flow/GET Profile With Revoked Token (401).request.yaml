@@ -1,0 +1,15 @@
+$kind: http-request
+description: Confirms pre-password-change JWT is invalidated by tokenVersion check (401).
+url: '{{baseUrl}}/auth/me'
+method: GET
+order: 17000
+headers:
+  - key: Authorization
+    value: 'Bearer {{oldToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Old JWT rejected after password change (401)', function () {
+          pm.response.to.have.status(401);
+      });

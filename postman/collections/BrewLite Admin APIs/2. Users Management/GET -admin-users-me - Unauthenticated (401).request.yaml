@@ -1,0 +1,13 @@
+$kind: http-request
+name: 'GET /admin/users/me - Unauthenticated (401)'
+description: Rejects unauthenticated access to /admin/users/me (401).
+url: '{{baseUrl}}/admin/users/me'
+method: GET
+order: 500
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Unauthenticated /admin/users/me returns 401', function () {
+          pm.response.to.have.status(401);
+      });

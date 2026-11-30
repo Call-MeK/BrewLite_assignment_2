@@ -1,0 +1,15 @@
+$kind: http-request
+description: Verifies querying a non-existent payment ID returns 404 Not Found.
+url: '{{baseUrl}}/payments/zalopay/nonexistent-payment-id-999'
+method: GET
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Nonexistent payment ID returns 404 Not Found', function () {
+          pm.response.to.have.status(404);
+      });

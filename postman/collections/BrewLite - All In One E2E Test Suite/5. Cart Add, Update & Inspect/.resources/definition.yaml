@@ -1,0 +1,3 @@
+$kind: collection
+description: Customer cart initialization, adding items, quantity updates, and cart state inspection.
+order: 5000

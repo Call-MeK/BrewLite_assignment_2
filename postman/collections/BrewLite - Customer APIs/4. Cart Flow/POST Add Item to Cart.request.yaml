@@ -1,0 +1,38 @@
+$kind: http-request
+description: Adds a tea product with size M and topping to the customer cart.
+url: '{{baseUrl}}/cart/items'
+method: POST
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "cartId": "{{cartId}}",
+      "productId": "{{teaProductId}}",
+      "quantity": 1,
+      "size": "M",
+      "toppingIds": ["{{toppingId}}"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 201', function () {
+          pm.response.to.have.status(201);
+      });
+
+      pm.test('Item added to cart and cartItemId captured', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data.id).to.be.a('string').and.not.empty;
+          pm.expect(json.data.quantity).to.eql(1);
+          pm.expect(json.data.size).to.eql('M');
+
+          pm.environment.set('cartItemId', json.data.id);
+          pm.collectionVariables.set('cartItemId', json.data.id);
+      });

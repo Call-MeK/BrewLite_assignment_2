@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'GET /admin/stock-imports - List Stock Imports'
+description: Get paginated list of stock imports and summary totals.
+url: '{{baseUrl}}/admin/stock-imports?page=1&pageSize=10'
+method: GET
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: pageSize
+    value: '10'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Stock imports list, summary, and pagination valid', function () {
+          const data = pm.response.json().data;
+          pm.expect(data.items).to.be.an('array').and.not.empty;
+          pm.expect(data.summary).to.have.all.keys('count', 'totalValue');
+          pm.expect(data.pagination).to.have.all.keys('page', 'pageSize', 'total', 'totalPages');
+      });

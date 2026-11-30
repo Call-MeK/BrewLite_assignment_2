@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'GET /admin/stock-imports/nonexistent - Not Found (404)'
+description: Verifies fetching a non-existent stock import returns 404 Not Found.
+url: '{{baseUrl}}/admin/stock-imports/nonexistent-import-999'
+method: GET
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Nonexistent stock import returns 404', function () {
+          pm.response.to.have.status(404);
+      });

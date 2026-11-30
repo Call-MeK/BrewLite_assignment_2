@@ -1,0 +1,19 @@
+$kind: http-request
+name: 'GET /products/{{newProductId}}/size-prices - Get Product Size Prices'
+description: Get default size prices for the newly created product.
+url: '{{baseUrl}}/products/{{newProductId}}/size-prices'
+method: GET
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Size prices returned for sizes S, M, L (200)', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data).to.be.an('array').with.lengthOf(3);
+          pm.expect(data.map(function (s) { return s.size; })).to.eql(['S', 'M', 'L']);
+      });

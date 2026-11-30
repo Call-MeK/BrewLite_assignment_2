@@ -1,0 +1,23 @@
+$kind: http-request
+description: Rejects updating another customer's cart item (403 Forbidden).
+url: '{{baseUrl}}/cart/items/{{cartItemId}}'
+method: PATCH
+order: 6500
+headers:
+  - key: Authorization
+    value: 'Bearer {{customer2Token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "quantity": 5
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Updating foreign cart item returns 403 Forbidden', function () {
+          pm.response.to.have.status(403);
+      });

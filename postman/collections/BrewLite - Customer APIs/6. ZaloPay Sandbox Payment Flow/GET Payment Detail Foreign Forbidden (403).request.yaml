@@ -1,0 +1,21 @@
+$kind: http-request
+description: Rejects reading another customer's payment detail (403 Forbidden).
+url: '{{baseUrl}}/payments/zalopay/{{effectivePaymentId}}'
+method: GET
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{customer2Token}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      pm.variables.set('effectivePaymentId', pid || 'nonexistent-payment-id-999');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      pm.test('Foreign payment detail returns 403 (or 404 if no payment created)', function () {
+          pm.response.to.have.status(pid ? 403 : 404);
+      });

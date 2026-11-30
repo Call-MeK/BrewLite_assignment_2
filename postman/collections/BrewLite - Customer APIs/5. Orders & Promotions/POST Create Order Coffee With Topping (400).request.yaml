@@ -1,0 +1,30 @@
+$kind: http-request
+description: Rejects ordering a coffee drink with toppings (400).
+url: '{{baseUrl}}/orders'
+method: POST
+order: 3500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{coffeeProductId}}",
+          "quantity": 1,
+          "size": "M",
+          "toppingIds": ["{{toppingId}}"]
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Ordering coffee with toppings returns 400', function () {
+          pm.response.to.have.status(400);
+      });

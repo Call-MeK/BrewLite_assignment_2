@@ -1,0 +1,18 @@
+$kind: http-request
+name: '9.1 POST Cancel Test Order (/orders/{{orderId}}/cancel)'
+url: '{{baseUrl}}/orders/{{orderId}}/cancel'
+method: POST
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Test order cancelled cleanly (200 OK)', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.status).to.eql('CANCELLED');
+          pm.expect(data.refundStatus).to.eql('NONE');
+      });

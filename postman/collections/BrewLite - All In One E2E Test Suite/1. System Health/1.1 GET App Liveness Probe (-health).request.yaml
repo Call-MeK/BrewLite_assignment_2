@@ -1,0 +1,19 @@
+$kind: http-request
+name: 1.1 GET App Liveness Probe (/health)
+url: "{{baseUrl}}/health"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("App liveness returns ok status", function () {
+          var json = pm.response.json();
+          var data = json.data || json;
+          pm.expect(data.status).to.eql("ok");
+          pm.expect(data.service).to.eql("brewlite-api");
+      });
+    language: text/javascript
+order: 1000

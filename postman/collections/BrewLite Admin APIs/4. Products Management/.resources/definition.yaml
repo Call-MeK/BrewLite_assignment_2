@@ -1,0 +1,3 @@
+$kind: collection
+description: Manage product catalog, size prices, validation, and product recipe endpoints.
+order: 4000

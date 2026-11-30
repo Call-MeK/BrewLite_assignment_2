@@ -1,0 +1,15 @@
+$kind: http-request
+description: Rejects invalid non-CUID order ID param (400).
+url: '{{baseUrl}}/orders/not-a-valid-cuid'
+method: GET
+order: 7000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid CUID order ID returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

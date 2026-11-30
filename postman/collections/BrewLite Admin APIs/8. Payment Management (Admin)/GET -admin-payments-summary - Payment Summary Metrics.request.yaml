@@ -1,0 +1,30 @@
+$kind: http-request
+name: 'GET /admin/payments/summary - Payment Summary Metrics'
+description: Retrieve aggregate metrics for payment transactions (total, bank, test, pending, attention).
+url: '{{baseUrl}}/admin/payments/summary?status=ALL&source=ALL&from=2026-01-01&to=2026-12-31'
+method: GET
+order: 2500
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: status
+    value: ALL
+  - key: source
+    value: ALL
+  - key: from
+    value: '2026-01-01'
+  - key: to
+    value: '2026-12-31'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Payment summary statistics returned', function () {
+          const data = pm.response.json().data;
+          pm.expect(data).to.have.all.keys('total', 'bank', 'test', 'pending', 'attention');
+      });

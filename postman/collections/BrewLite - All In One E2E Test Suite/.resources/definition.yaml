@@ -1,0 +1,23 @@
+$kind: collection
+description: Complete end-to-end automated API testing suite for BrewLite Coffee & Tea Management Platform. Covers Health, Admin & Customer Auth (with password rotation & token revocation), Catalog, Cart CRUD, Orders with Promotions, ZaloPay Sandbox & Idempotency & Callback, Admin Backoffice (Orders, Inventory, Payments), and deterministic Cleanup.
+variables:
+  baseUrl: http://127.0.0.1:4000/api/v1
+  adminEmail: admin@brewlite.test
+  adminPassword: Admin@12345
+  adminToken: ""
+  token: ""
+  oldToken: ""
+  userId: ""
+  customerEmail: ""
+  customerPassword: Customer@123
+  newPassword: NewCustomer@123
+  productId: ""
+  coffeeProductId: ""
+  teaProductId: ""
+  toppingId: ""
+  cartId: ""
+  cartItemId: ""
+  orderId: ""
+  paymentId: ""
+  idempotencyKey: ""
+  zalopayEnabled: "false"

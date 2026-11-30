@@ -1,0 +1,15 @@
+$kind: http-request
+description: Rejects deleting another customer's cart item (403 Forbidden).
+url: '{{baseUrl}}/cart/items/{{cartItemId}}'
+method: DELETE
+order: 7500
+headers:
+  - key: Authorization
+    value: 'Bearer {{customer2Token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Deleting foreign cart item returns 403 Forbidden', function () {
+          pm.response.to.have.status(403);
+      });

@@ -1,0 +1,24 @@
+$kind: http-request
+name: 'PATCH /admin/users/{{adminUserId}}/role - Self Change Rejected (400)'
+description: Verifies an admin cannot demote or modify their own role (400 Bad Request).
+url: '{{baseUrl}}/admin/users/{{adminUserId}}/role'
+method: PATCH
+order: 3000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "role": "CUSTOMER"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Self role mutation returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'DELETE /admin/recipes/ingredients/{{recipeIngredientId}} - In Use Conflict (409)'
+description: Verifies deleting an ingredient currently used in a recipe is blocked (409).
+url: '{{baseUrl}}/admin/recipes/ingredients/{{recipeIngredientId}}'
+method: DELETE
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Deleting ingredient in active recipe returns 409 Conflict', function () {
+          pm.response.to.have.status(409);
+      });

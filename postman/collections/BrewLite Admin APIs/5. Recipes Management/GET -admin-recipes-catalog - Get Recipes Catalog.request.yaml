@@ -1,0 +1,22 @@
+$kind: http-request
+name: 'GET /admin/recipes/catalog - Get Recipes Catalog'
+description: Get full catalog of products and ingredients with recipe counts.
+url: '{{baseUrl}}/admin/recipes/catalog'
+method: GET
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Catalog returns products and ingredients arrays', function () {
+          const data = pm.response.json().data;
+          pm.expect(data.products).to.be.an('array').and.not.empty;
+          pm.expect(data.ingredients).to.be.an('array').and.not.empty;
+      });

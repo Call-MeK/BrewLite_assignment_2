@@ -1,0 +1,27 @@
+$kind: http-request
+description: Rejects creating payment for another customer's order (403 Forbidden).
+url: '{{baseUrl}}/payments/zalopay'
+method: POST
+order: 2000
+headers:
+  - key: Authorization
+    value: 'Bearer {{customer2Token}}'
+  - key: Content-Type
+    value: application/json
+  - key: Idempotency-Key
+    value: '{{$guid}}'
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "{{orderId}}",
+      "method": "E_WALLET"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      pm.test('Foreign order payment returns 403 (or 503 if gateway disabled)', function () {
+          pm.response.to.have.status(enabled ? 403 : 503);
+      });

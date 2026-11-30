@@ -1,0 +1,30 @@
+$kind: http-request
+description: Retrieves payment details by payment ID (or 404 if gateway disabled so no payment was created).
+url: '{{baseUrl}}/payments/zalopay/{{effectivePaymentId}}'
+method: GET
+order: 5500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      pm.variables.set('effectivePaymentId', pid || 'nonexistent-payment-id-999');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      if (pid) {
+          pm.test('Status code is 200 and matches paymentId', function () {
+              pm.response.to.have.status(200);
+              const json = pm.response.json();
+              pm.expect(json.data.id).to.eql(pid);
+              pm.expect(json.data.source).to.eql('ZALOPAY_SANDBOX');
+          });
+      } else {
+          pm.test('No payment created (sandbox disabled) returns 404', function () {
+              pm.response.to.have.status(404);
+          });
+      }

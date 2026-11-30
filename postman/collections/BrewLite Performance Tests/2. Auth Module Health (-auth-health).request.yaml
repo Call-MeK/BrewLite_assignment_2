@@ -1,0 +1,22 @@
+$kind: http-request
+name: '2. Auth Module Health (/auth/health)'
+description: Evaluates unthrottled NestJS Auth health endpoint under load and unwraps TransformInterceptor data.
+url: '{{baseUrl}}/auth/health'
+method: GET
+order: 2000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+      pm.test('Auth module ready', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data.module).to.eql('Auth');
+          pm.expect(json.data.status).to.eql('Ready');
+      });
+      pm.test('Response time within 500ms', function () {
+          pm.expect(pm.response.responseTime).to.be.below(500);
+      });

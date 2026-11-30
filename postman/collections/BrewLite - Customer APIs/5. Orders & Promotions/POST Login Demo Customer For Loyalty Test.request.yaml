@@ -1,0 +1,36 @@
+$kind: http-request
+description: Logs in seeded demo customer (demo@brewlite.test) to test loyalty points redemption & refund.
+url: '{{baseUrl}}/auth/login'
+method: POST
+order: 9000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{demoCustomerEmail}}",
+      "password": "{{demoCustomerPassword}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.variables.get('demoCustomerEmail')) {
+          pm.collectionVariables.set('demoCustomerEmail', 'demo@brewlite.test');
+      }
+      if (!pm.variables.get('demoCustomerPassword')) {
+          pm.collectionVariables.set('demoCustomerPassword', 'Demo@12345');
+      }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Demo customer login succeeds (200)', function () {
+          pm.response.to.have.status(200);
+          const json = pm.response.json();
+          pm.environment.set('demoToken', json.data.accessToken);
+          pm.collectionVariables.set('demoToken', json.data.accessToken);
+          pm.collectionVariables.set('demoInitialPoints', String(json.data.user.loyaltyPoints));
+          pm.expect(json.data.user.loyaltyPoints).to.be.at.least(10);
+      });

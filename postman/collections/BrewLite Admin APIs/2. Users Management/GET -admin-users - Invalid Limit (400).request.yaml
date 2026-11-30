@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'GET /admin/users - Invalid Limit Rejected (400)'
+description: Verifies limit > 50 is rejected by UsersQueryDto validation (400).
+url: '{{baseUrl}}/admin/users?page=1&limit=100'
+method: GET
+order: 2500
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: limit
+    value: '100'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Limit > 50 returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

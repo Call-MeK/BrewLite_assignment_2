@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'DELETE /products/{{newProductId}}/recipe/{{existingIngredientId}} - Remove Recipe Ingredient'
+description: Remove the ingredient from the temporary product recipe before Recipes folder tests.
+url: '{{baseUrl}}/products/{{newProductId}}/recipe/{{existingIngredientId}}'
+method: DELETE
+order: 7000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Recipe item removed (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().success).to.be.true;
+      });

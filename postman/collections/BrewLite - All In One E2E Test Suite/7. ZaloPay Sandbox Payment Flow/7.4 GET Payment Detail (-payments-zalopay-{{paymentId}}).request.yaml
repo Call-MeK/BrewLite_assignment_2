@@ -1,0 +1,28 @@
+$kind: http-request
+name: '7.4 GET Payment Detail (/payments/zalopay/{{paymentId}})'
+url: '{{baseUrl}}/payments/zalopay/{{effectivePaymentId}}'
+method: GET
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      pm.variables.set('effectivePaymentId', pid || 'nonexistent-payment-id-999');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      if (pid) {
+          pm.test('Payment detail returns 200 and matches ID', function () {
+              pm.response.to.have.status(200);
+              pm.expect(pm.response.json().data.id).to.eql(pid);
+          });
+      } else {
+          pm.test('No payment created (sandbox disabled) returns 404', function () {
+              pm.response.to.have.status(404);
+          });
+      }

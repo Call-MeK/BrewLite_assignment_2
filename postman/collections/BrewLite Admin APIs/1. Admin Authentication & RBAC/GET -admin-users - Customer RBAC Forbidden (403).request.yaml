@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'GET /admin/users - Customer RBAC Forbidden (403)'
+description: Verifies customer token cannot access /admin/users (403 Forbidden).
+url: '{{baseUrl}}/admin/users'
+method: GET
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{customerToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Customer rejected from /admin/users (403)', function () {
+          pm.response.to.have.status(403);
+      });

@@ -1,0 +1,35 @@
+$kind: http-request
+description: Lists recent orders placed by the authenticated customer filtered by status.
+url: '{{baseUrl}}/orders/me?page=1&limit=10&status=PENDING'
+method: GET
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+queryParams:
+  - key: page
+    value: '1'
+    description: Page number
+  - key: limit
+    value: '10'
+    description: Items per page
+  - key: status
+    value: PENDING
+    description: Filter by order status
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Order history contains pagination and newly created order', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data.items).to.be.an('array');
+          pm.expect(json.data.pagination).to.have.all.keys('page', 'limit', 'total', 'totalPages', 'hasNextPage');
+          const expectedOrderId = pm.environment.get('orderId') || pm.collectionVariables.get('orderId');
+          const found = json.data.items.some(function (o) { return o.id === expectedOrderId; });
+          pm.expect(found, 'Created order must appear in /orders/me').to.be.true;
+      });

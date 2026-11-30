@@ -1,0 +1,27 @@
+$kind: http-request
+description: Rejects order creation without JWT authorization (401).
+url: '{{baseUrl}}/orders'
+method: POST
+order: 2500
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{coffeeProductId}}",
+          "quantity": 1,
+          "size": "M"
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Unauthenticated order creation returns 401', function () {
+          pm.response.to.have.status(401);
+      });

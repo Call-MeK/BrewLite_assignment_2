@@ -1,0 +1,21 @@
+$kind: http-request
+name: '7. Active Promotions (/orders/promotions)'
+description: Measures active promotions DB read latency against NFR-01 (<500ms).
+url: '{{baseUrl}}/orders/promotions'
+method: GET
+order: 7000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+      pm.test('Promotions array returned', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data).to.be.an('array');
+      });
+      pm.test('Response time within 500ms', function () {
+          pm.expect(pm.response.responseTime).to.be.below(500);
+      });

@@ -1,0 +1,3 @@
+$kind: collection
+description: "End-to-end customer authentication: Registration with dynamic email, Login, Profile retrieval and update, and Password change."
+order: 3000

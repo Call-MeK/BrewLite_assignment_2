@@ -1,0 +1,3 @@
+$kind: collection
+description: "Backoffice verification: recipe catalog, stock imports, payment audit logs, and transaction summaries."
+order: 8000

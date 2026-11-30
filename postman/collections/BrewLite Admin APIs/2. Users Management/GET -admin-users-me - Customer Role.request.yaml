@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'GET /admin/users/me - Customer Profile Role'
+description: Verifies /admin/users/me reports CUSTOMER role when called by a customer (JwtAuthGuard only).
+url: '{{baseUrl}}/admin/users/me'
+method: GET
+order: 1500
+headers:
+  - key: Authorization
+    value: 'Bearer {{customerToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Customer /admin/users/me returns 200 with CUSTOMER role', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.role).to.eql('CUSTOMER');
+      });

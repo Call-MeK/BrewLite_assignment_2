@@ -1,0 +1,27 @@
+$kind: http-request
+description: Rejects quantity > 99 and duplicate toppingIds in cart add payload (400).
+url: '{{baseUrl}}/cart/items'
+method: POST
+order: 3500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "cartId": "{{cartId}}",
+      "productId": "{{teaProductId}}",
+      "quantity": 100,
+      "size": "M",
+      "toppingIds": ["{{toppingId}}", "{{toppingId}}"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid quantity (>99) and duplicate toppings rejected (400)', function () {
+          pm.response.to.have.status(400);
+      });

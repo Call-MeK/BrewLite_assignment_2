@@ -1,0 +1,25 @@
+$kind: http-request
+description: Fetches current customer profile using Bearer {{token}}.
+url: '{{baseUrl}}/auth/me'
+method: GET
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Profile matches current logged-in user and omits passwordHash', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          const expectedUserId = pm.environment.get('userId') || pm.collectionVariables.get('userId');
+          pm.expect(json.data.id).to.eql(expectedUserId);
+          pm.expect(json.data).to.have.property('email');
+          pm.expect(json.data).to.have.property('fullName');
+          pm.expect(json.data).not.to.have.property('passwordHash');
+      });

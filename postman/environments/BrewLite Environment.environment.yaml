@@ -1,0 +1,29 @@
+name: BrewLite Environment
+values:
+  - key: baseUrl
+    value: 'http://127.0.0.1:4000/api/v1'
+    description: BrewLite backend API base URL
+  - key: adminEmail
+    value: admin@brewlite.test
+    description: Seeded admin email (apps/api/prisma/seed.ts)
+  - key: demoCustomerEmail
+    value: demo@brewlite.test
+    description: Seeded demo customer email with 120 loyalty points
+  - key: adminToken
+    value: ''
+  - key: customerEmail
+    value: ''
+  - key: customerPassword
+    value: ''
+  - key: token
+    value: ''
+  - key: userId
+    value: ''
+  - key: productId
+    value: ''
+  - key: cartId
+    value: ''
+  - key: cartItemId
+    value: ''
+  - key: orderId
+    value: ''

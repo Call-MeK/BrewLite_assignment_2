@@ -1,0 +1,31 @@
+$kind: http-request
+description: Cancels the pending ZaloPay payment transaction to allow switching payment methods.
+url: '{{baseUrl}}/payments/zalopay/{{effectivePaymentId}}/cancel'
+method: POST
+order: 7500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      pm.variables.set('effectivePaymentId', pid || 'nonexistent-payment-id-999');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      if (!enabled) {
+          pm.test('Disabled gateway cancel returns 503', function () {
+              pm.response.to.have.status(503);
+          });
+      } else {
+          pm.test('Cancel payment returns 200 (or 503 if external sandbox gateway rejects)', function () {
+              pm.expect(pm.response.code).to.be.oneOf([200, 503]);
+              if (pm.response.code === 200) {
+                  const json = pm.response.json();
+                  pm.expect(json.data.status).to.eql('FAILED');
+              }
+          });
+      }

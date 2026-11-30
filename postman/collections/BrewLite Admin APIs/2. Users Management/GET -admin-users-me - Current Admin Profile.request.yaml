@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'GET /admin/users/me - Current Admin Profile'
+description: Retrieve current authenticated admin profile and verify ADMIN role.
+url: '{{baseUrl}}/admin/users/me'
+method: GET
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Current user has ADMIN role', function () {
+          const data = pm.response.json().data;
+          pm.expect(data.role).to.eql('ADMIN');
+          pm.environment.set('adminUserId', data.id);
+          pm.collectionVariables.set('adminUserId', data.id);
+      });

@@ -1,0 +1,20 @@
+$kind: http-request
+name: '7.3 GET Latest Payment for Order (/payments/zalopay/orders/{{orderId}})'
+url: '{{baseUrl}}/payments/zalopay/orders/{{orderId}}'
+method: GET
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Latest payment query returns 200', function () {
+          pm.response.to.have.status(200);
+          const json = pm.response.json();
+          const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+          if (enabled) {
+              pm.expect(json.data.orderId).to.eql(pm.collectionVariables.get('orderId') || pm.environment.get('orderId'));
+          }
+      });

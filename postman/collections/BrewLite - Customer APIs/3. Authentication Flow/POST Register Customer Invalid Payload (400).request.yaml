@@ -1,0 +1,31 @@
+$kind: http-request
+description: Rejects invalid email, short password, empty fullName, and unknown whitelisted fields (400).
+url: '{{baseUrl}}/auth/register'
+method: POST
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "not-an-email",
+      "password": "123",
+      "fullName": "   ",
+      "extraRole": "ADMIN"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid registration payload returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });
+
+      pm.test('Validation errors returned as array', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.false;
+          pm.expect(json.statusCode).to.eql(400);
+          pm.expect(json.message).to.be.an('array').and.not.empty;
+      });

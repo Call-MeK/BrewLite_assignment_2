@@ -1,0 +1,21 @@
+$kind: http-request
+description: Retrieves all product categories sorted by displayOrder.
+url: '{{baseUrl}}/categories'
+method: GET
+order: 1000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Categories returned with coffee and tea slugs', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data).to.be.an('array');
+          pm.expect(json.data.length).to.be.at.least(2);
+          const slugs = json.data.map(function (c) { return c.slug; });
+          pm.expect(slugs).to.include.members(['ca-phe', 'tra-trai-cay']);
+      });

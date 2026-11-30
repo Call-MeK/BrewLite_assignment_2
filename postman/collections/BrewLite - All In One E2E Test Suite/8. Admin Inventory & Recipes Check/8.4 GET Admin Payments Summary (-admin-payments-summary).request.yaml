@@ -1,0 +1,20 @@
+$kind: http-request
+name: 8.4 GET Admin Payments Summary (/admin/payments/summary)
+url: "{{baseUrl}}/admin/payments/summary"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Payment summary returned", function () {
+          var json = pm.response.json();
+          var data = json.data || json;
+          pm.expect(data).to.be.an("object");
+      });
+    language: text/javascript
+order: 4000

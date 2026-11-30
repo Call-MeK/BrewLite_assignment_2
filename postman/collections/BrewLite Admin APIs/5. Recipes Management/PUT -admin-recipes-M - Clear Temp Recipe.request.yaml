@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'PUT /admin/recipes/{{newProductId}}/M - Clear Temp Recipe'
+description: Clears the temporary product recipe so the temporary ingredient can be deleted cleanly.
+url: '{{baseUrl}}/admin/recipes/{{newProductId}}/M'
+method: PUT
+order: 6500
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "items": []
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Temp recipe cleared (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.items).to.be.an('array').with.lengthOf(0);
+      });

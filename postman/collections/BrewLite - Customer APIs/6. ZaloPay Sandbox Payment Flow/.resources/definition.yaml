@@ -1,0 +1,3 @@
+$kind: collection
+description: "ZaloPay sandbox payment integration: gateway config, payment initiation, query latest order payment, query by paymentId, status synchronization, and payment cancellation."
+order: 6000

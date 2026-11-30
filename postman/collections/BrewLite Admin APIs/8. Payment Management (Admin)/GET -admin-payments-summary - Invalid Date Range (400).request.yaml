@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'GET /admin/payments/summary - Invalid Date Range (400)'
+description: Rejects from > to date range on /admin/payments/summary (400 Bad Request).
+url: '{{baseUrl}}/admin/payments/summary?from=2026-12-31&to=2026-01-01'
+method: GET
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: from
+    value: '2026-12-31'
+  - key: to
+    value: '2026-01-01'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Inverted date range on summary returns 400', function () {
+          pm.response.to.have.status(400);
+      });

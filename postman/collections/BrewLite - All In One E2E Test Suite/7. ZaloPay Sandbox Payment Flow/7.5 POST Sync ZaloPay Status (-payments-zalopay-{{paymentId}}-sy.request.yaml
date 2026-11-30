@@ -1,0 +1,27 @@
+$kind: http-request
+name: '7.5 POST Sync ZaloPay Status (/payments/zalopay/{{paymentId}}/sync)'
+url: '{{baseUrl}}/payments/zalopay/{{effectivePaymentId}}/sync'
+method: POST
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const pid = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+      pm.variables.set('effectivePaymentId', pid || 'nonexistent-payment-id-999');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      if (!enabled) {
+          pm.test('Disabled gateway sync returns 503', function () {
+              pm.response.to.have.status(503);
+          });
+      } else {
+          pm.test('Sync payment status returns 200 (or 503 if gateway times out)', function () {
+              pm.expect(pm.response.code).to.be.oneOf([200, 503]);
+          });
+      }

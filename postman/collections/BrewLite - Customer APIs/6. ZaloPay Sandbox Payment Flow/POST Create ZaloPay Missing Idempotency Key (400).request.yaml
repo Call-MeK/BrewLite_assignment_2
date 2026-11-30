@@ -1,0 +1,25 @@
+$kind: http-request
+description: Rejects payment creation when Idempotency-Key header is missing (400 when sandbox enabled).
+url: '{{baseUrl}}/payments/zalopay'
+method: POST
+order: 1500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "{{orderId}}",
+      "method": "E_WALLET"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      pm.test('Missing Idempotency-Key rejected with 400 (or 503 if gateway disabled)', function () {
+          pm.response.to.have.status(enabled ? 400 : 503);
+      });

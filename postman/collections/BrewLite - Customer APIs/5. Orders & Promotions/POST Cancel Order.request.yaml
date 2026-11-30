@@ -1,0 +1,22 @@
+$kind: http-request
+description: Cancels the pending order {{orderId}} and restores ingredient and topping stock.
+url: '{{baseUrl}}/orders/{{orderId}}/cancel'
+method: POST
+order: 8500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Order cancelled with refundStatus NONE', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data.status).to.eql('CANCELLED');
+          pm.expect(json.data.refundStatus).to.eql('NONE');
+      });

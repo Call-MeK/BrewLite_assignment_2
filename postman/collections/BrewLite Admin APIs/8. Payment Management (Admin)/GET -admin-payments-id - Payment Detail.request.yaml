@@ -1,0 +1,32 @@
+$kind: http-request
+name: 'GET /admin/payments/{{paymentId}} - Payment Detail'
+description: Get detailed reconciliation data for an existing payment transaction (or 404 when DB has no payments yet).
+url: '{{baseUrl}}/admin/payments/{{effectiveAdminPaymentId}}'
+method: GET
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const pid = pm.collectionVariables.get('paymentId') || pm.environment.get('paymentId');
+      pm.variables.set('effectiveAdminPaymentId', pid || 'nonexistent-payment-id-999');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const pid = pm.collectionVariables.get('paymentId') || pm.environment.get('paymentId');
+      if (pid) {
+          pm.test('Status code is 200 and payment reconciliation fields valid', function () {
+              pm.response.to.have.status(200);
+              const data = pm.response.json().data;
+              pm.expect(data.id).to.eql(pid);
+              pm.expect(data).to.have.property('reconciliation');
+              pm.expect(data).to.have.property('expectedAmount');
+          });
+      } else {
+          pm.test('No payment records exist yet -> 404', function () {
+              pm.response.to.have.status(404);
+          });
+      }

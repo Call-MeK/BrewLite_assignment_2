@@ -1,0 +1,35 @@
+$kind: http-request
+description: Creates an order redeeming 10 loyalty points (1,000 VND discount) and verifies calculation.
+url: '{{baseUrl}}/orders'
+method: POST
+order: 9500
+headers:
+  - key: Authorization
+    value: 'Bearer {{demoToken}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{coffeeProductId}}",
+          "quantity": 1,
+          "size": "M"
+        }
+      ],
+      "pointsToUse": 10
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Order with loyalty redemption created (201)', function () {
+          pm.response.to.have.status(201);
+          const order = pm.response.json().data;
+          pm.expect(order.pointsRedeemed).to.eql(10);
+          pm.expect(order.pointsDiscountAmount).to.eql(1000);
+          pm.expect(order.finalAmount).to.eql(order.totalAmount - 1000);
+          pm.collectionVariables.set('demoOrderId', order.id);
+      });

@@ -1,0 +1,42 @@
+$kind: http-request
+description: Updates customer fullName without changing email (does not require currentPassword).
+url: '{{baseUrl}}/auth/me'
+method: PUT
+order: 9000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{customerEmail}}",
+      "fullName": "{{customerUpdatedName}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const updatedName = 'Customer Updated ' + Date.now();
+      pm.environment.set('customerUpdatedName', updatedName);
+      pm.collectionVariables.set('customerUpdatedName', updatedName);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Profile updated successfully without passwordHash', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          const expectedName = pm.environment.get('customerUpdatedName') || pm.collectionVariables.get('customerUpdatedName');
+          pm.expect(json.data.user.fullName).to.eql(expectedName);
+          pm.expect(json.data.user).not.to.have.property('passwordHash');
+          pm.expect(json.data.accessToken).to.be.a('string').and.not.empty;
+
+          pm.environment.set('token', json.data.accessToken);
+          pm.collectionVariables.set('token', json.data.accessToken);
+      });

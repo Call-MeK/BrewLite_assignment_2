@@ -1,0 +1,34 @@
+$kind: http-request
+name: 'POST /auth/register - Temp Customer For RBAC & Role Tests'
+description: Registers a fresh disposable customer account for RBAC (403) and role promotion/demotion tests.
+url: '{{baseUrl}}/auth/register'
+method: POST
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{customerEmail}}",
+      "password": "CustomerPass123!",
+      "fullName": "Temp Admin Test Customer"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const email = `rbac_customer_${Date.now()}@example.com`;
+      pm.environment.set('customerEmail', email);
+      pm.collectionVariables.set('customerEmail', email);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Temp customer registered (201)', function () {
+          pm.response.to.have.status(201);
+          const data = pm.response.json().data;
+          pm.collectionVariables.set('customerToken', data.accessToken);
+          pm.collectionVariables.set('testUserId', data.user.id);
+          pm.environment.set('testUserId', data.user.id);
+      });

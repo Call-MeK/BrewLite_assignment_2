@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'GET /ingredients - List All Ingredients'
+description: Lists all ingredients and records existingIngredientId, stock, and price for downstream recipe/import tests.
+url: '{{baseUrl}}/ingredients'
+method: GET
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Ingredients array returned and existingIngredientId captured', function () {
+          const list = pm.response.json().data;
+          pm.expect(list).to.be.an('array').and.not.empty;
+          const directId = pm.collectionVariables.get('directIngredientId');
+          const existing = list.find(function (i) { return i.id !== directId; }) || list[0];
+          pm.collectionVariables.set('existingIngredientId', existing.id);
+          pm.environment.set('existingIngredientId', existing.id);
+          pm.collectionVariables.set('existingIngredientStock', String(existing.stock));
+          pm.collectionVariables.set('existingIngredientPrice', String(existing.price));
+      });

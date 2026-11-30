@@ -1,0 +1,3 @@
+$kind: collection
+description: "Order lifecycle operations: promotions check, order placement, order history, order detail, and cancellation."
+order: 5000

@@ -1,0 +1,27 @@
+$kind: http-request
+description: Retrieves the latest payment associated with {{orderId}}.
+url: '{{baseUrl}}/payments/zalopay/orders/{{orderId}}'
+method: GET
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Latest payment matches expectation for gateway state', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+          if (enabled) {
+              const expectedOrderId = pm.environment.get('orderId') || pm.collectionVariables.get('orderId');
+              pm.expect(json.data).to.be.an('object');
+              pm.expect(json.data.orderId).to.eql(expectedOrderId);
+              pm.expect(json.data.source).to.eql('ZALOPAY_SANDBOX');
+          }
+      });

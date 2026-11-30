@@ -1,0 +1,23 @@
+$kind: http-request
+name: '8.7 PATCH Admin Order Invalid Status Skip (409)'
+url: '{{baseUrl}}/admin/orders/{{orderId}}/status'
+method: PATCH
+order: 7000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "PREPARING"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid transition to PREPARING returns 409 Conflict', function () {
+          pm.response.to.have.status(409);
+      });

@@ -1,0 +1,15 @@
+$kind: http-request
+name: '3.6 GET Profile With Revoked Token (401)'
+url: '{{baseUrl}}/auth/me'
+method: GET
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{oldToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Previous JWT invalidated after password change (401)', function () {
+          pm.response.to.have.status(401);
+      });

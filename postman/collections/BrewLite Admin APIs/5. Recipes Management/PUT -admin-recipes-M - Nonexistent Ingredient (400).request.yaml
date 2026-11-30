@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'PUT /admin/recipes/{{newProductId}}/M - Invalid Ingredient Rejected (400)'
+description: Rejects saving a recipe containing a non-existent ingredientId (400).
+url: '{{baseUrl}}/admin/recipes/{{newProductId}}/M'
+method: PUT
+order: 4500
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "ingredientId": "nonexistent-ing-999",
+          "quantity": 10
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Nonexistent ingredient in recipe returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

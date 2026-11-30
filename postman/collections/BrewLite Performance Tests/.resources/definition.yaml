@@ -1,0 +1,6 @@
+$kind: collection
+description: |-
+  High-throughput performance and load testing suite for BrewLite APIs.
+  Measures Requests Per Minute (RPM), Requests Per Second (RPS), p95/p99 latency, and rate-limiting limits under concurrent Virtual Users (VUs).
+variables:
+  baseUrl: http://127.0.0.1:4000/api/v1

@@ -1,0 +1,34 @@
+$kind: http-request
+description: Logs in with registered credentials to verify credentials and refresh accessToken.
+url: '{{baseUrl}}/auth/login'
+method: POST
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{customerEmail}}",
+      "password": "{{password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Login successful and session token refreshed', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data.accessToken).to.be.a('string').and.not.empty;
+          pm.expect(json.data.user).not.to.have.property('passwordHash');
+
+          pm.environment.set('token', json.data.accessToken);
+          pm.environment.set('userId', json.data.user.id);
+          pm.collectionVariables.set('token', json.data.accessToken);
+          pm.collectionVariables.set('userId', json.data.user.id);
+      });

@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'POST /products/{{newProductId}}/recipe - Add Ingredient to Recipe'
+description: Add existingIngredientId to all sizes of the temporary product recipe.
+url: '{{baseUrl}}/products/{{newProductId}}/recipe'
+method: POST
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "ingredientId": "{{existingIngredientId}}",
+      "quantity": 20
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Ingredient added to all product sizes (201)', function () {
+          pm.response.to.have.status(201);
+          const json = pm.response.json();
+          const rows = (json.data && json.data.data) ? json.data.data : json.data;
+          pm.expect(rows).to.be.an('array').with.lengthOf(3);
+      });

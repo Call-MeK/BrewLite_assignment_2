@@ -1,0 +1,44 @@
+$kind: http-request
+description: Changes customer email with valid currentPassword and rotates JWT (old token invalidated).
+url: '{{baseUrl}}/auth/me'
+method: PUT
+order: 12000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{updatedCustomerEmail}}",
+      "fullName": "{{customerUpdatedName}}",
+      "currentPassword": "{{password}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const currentToken = pm.environment.get('token') || pm.collectionVariables.get('token');
+      pm.environment.set('oldToken', currentToken);
+      pm.collectionVariables.set('oldToken', currentToken);
+
+      const newEmail = `updated_${Date.now()}@example.com`;
+      pm.environment.set('updatedCustomerEmail', newEmail);
+      pm.collectionVariables.set('updatedCustomerEmail', newEmail);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Email changed successfully (200)', function () {
+          pm.response.to.have.status(200);
+          const json = pm.response.json();
+          const expectedEmail = pm.environment.get('updatedCustomerEmail') || pm.collectionVariables.get('updatedCustomerEmail');
+          pm.expect(json.data.user.email).to.eql(expectedEmail);
+          pm.expect(json.data.accessToken).to.be.a('string').and.not.empty;
+
+          pm.environment.set('customerEmail', expectedEmail);
+          pm.collectionVariables.set('customerEmail', expectedEmail);
+          pm.environment.set('token', json.data.accessToken);
+          pm.collectionVariables.set('token', json.data.accessToken);
+      });

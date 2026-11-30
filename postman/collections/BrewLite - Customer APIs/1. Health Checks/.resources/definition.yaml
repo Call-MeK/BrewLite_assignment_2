@@ -1,0 +1,3 @@
+$kind: collection
+description: Liveness probes and module readiness checks.
+order: 1000

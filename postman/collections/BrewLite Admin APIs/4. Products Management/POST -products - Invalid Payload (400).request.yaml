@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'POST /products - Invalid Payload (400)'
+description: Rejects negative basePrice and empty name on product creation (400).
+url: '{{baseUrl}}/products'
+method: POST
+order: 1500
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "",
+      "categorySlug": "tra-trai-cay",
+      "basePrice": -1000,
+      "isAvailable": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid product payload returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

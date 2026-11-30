@@ -1,0 +1,39 @@
+$kind: collection
+name: BrewLite - Customer APIs
+description: >-
+  Comprehensive Customer API test suite for BrewLite covering positive flows,
+  input validation, JWT lifecycle, RBAC/IDOR isolation, cart boundaries,
+  promotions, loyalty points, BOM stock restoration, ZaloPay idempotency,
+  and webhook callback validation.
+variables:
+  baseUrl: 'http://127.0.0.1:4000/api/v1'
+  token: ''
+  customer2Token: ''
+  oldToken: ''
+  demoToken: ''
+  userId: ''
+  user2Id: ''
+  customerEmail: ''
+  customer2Email: ''
+  updatedCustomerEmail: ''
+  demoCustomerEmail: demo@brewlite.test
+  demoCustomerPassword: Demo@12345
+  demoInitialPoints: '0'
+  password: CustomerPass123!
+  newPassword: NewCustomerPass123!
+  customerFullName: Brew Customer
+  customerUpdatedName: Brew Customer Updated
+  productId: ''
+  coffeeProductId: ''
+  teaProductId: ''
+  toppingId: ''
+  cartId: ''
+  cart2Id: ''
+  cartItemId: ''
+  orderId: ''
+  demoOrderId: ''
+  paymentId: ''
+  idempotencyKey: ''
+  zalopayEnabled: 'false'
+  zalopayAppId: ''
+  zalopayKey2: ''

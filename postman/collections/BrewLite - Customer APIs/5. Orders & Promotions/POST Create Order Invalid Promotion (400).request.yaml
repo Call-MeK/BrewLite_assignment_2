@@ -1,0 +1,30 @@
+$kind: http-request
+description: Rejects invalid or non-existent promotionCode (400).
+url: '{{baseUrl}}/orders'
+method: POST
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{coffeeProductId}}",
+          "quantity": 1,
+          "size": "M"
+        }
+      ],
+      "promotionCode": "INVALID_PROMO_999"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid promotion code returns 400', function () {
+          pm.response.to.have.status(400);
+      });

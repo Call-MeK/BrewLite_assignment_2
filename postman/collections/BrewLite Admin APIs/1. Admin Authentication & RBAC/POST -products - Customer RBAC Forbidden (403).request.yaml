@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'POST /products - Customer RBAC Forbidden (403)'
+description: Verifies customer token cannot create products (403 Forbidden).
+url: '{{baseUrl}}/products'
+method: POST
+order: 9000
+headers:
+  - key: Authorization
+    value: 'Bearer {{customerToken}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Unauthorized Product",
+      "categorySlug": "ca-phe",
+      "basePrice": 30000,
+      "isAvailable": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Customer rejected from POST /products (403)', function () {
+          pm.response.to.have.status(403);
+      });

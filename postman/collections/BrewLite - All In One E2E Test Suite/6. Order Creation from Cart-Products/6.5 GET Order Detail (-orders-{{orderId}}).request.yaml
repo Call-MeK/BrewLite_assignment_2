@@ -1,0 +1,21 @@
+$kind: http-request
+name: 6.5 GET Order Detail (/orders/{{orderId}})
+url: "{{baseUrl}}/orders/{{orderId}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Order detail matches orderId", function () {
+          var json = pm.response.json();
+          var order = json.data || json;
+          var currentOrderId = pm.environment.get("orderId") || pm.collectionVariables.get("orderId");
+          pm.expect(order.id).to.eql(currentOrderId);
+      });
+    language: text/javascript
+order: 5000

@@ -1,0 +1,45 @@
+$kind: http-request
+name: 'GET /admin/payments - List Payments (Filtered)'
+description: List payment transactions with filters by status, source, and date range.
+url: '{{baseUrl}}/admin/payments?page=1&limit=10&status=ALL&source=ALL&from=2026-01-01&to=2026-12-31'
+method: GET
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: limit
+    value: '10'
+  - key: status
+    value: ALL
+  - key: source
+    value: ALL
+  - key: from
+    value: '2026-01-01'
+  - key: to
+    value: '2026-12-31'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.collectionVariables.unset('paymentId');
+      pm.environment.unset('paymentId');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Admin payments list retrieved with pagination and summary', function () {
+          const data = pm.response.json().data;
+          pm.expect(data.items).to.be.an('array');
+          pm.expect(data.pagination).to.have.all.keys('page', 'limit', 'total', 'totalPages');
+          pm.expect(data.summary).to.have.all.keys('bank', 'test', 'pending', 'attention');
+          if (data.items.length > 0) {
+              pm.environment.set('paymentId', data.items[0].id);
+              pm.collectionVariables.set('paymentId', data.items[0].id);
+          }
+      });

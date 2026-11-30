@@ -1,0 +1,18 @@
+$kind: http-request
+name: '8.6 GET Admin Order Detail (/admin/orders/{{orderId}})'
+url: '{{baseUrl}}/admin/orders/{{orderId}}'
+method: GET
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Admin order detail returns 200', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.id).to.eql(pm.environment.get('orderId') || pm.collectionVariables.get('orderId'));
+          pm.expect(data.customer).to.have.property('email');
+      });

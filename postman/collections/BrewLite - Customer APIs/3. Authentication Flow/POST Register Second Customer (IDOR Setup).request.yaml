@@ -1,0 +1,36 @@
+$kind: http-request
+description: Registers a second isolated customer account used to test IDOR and cross-user isolation.
+url: '{{baseUrl}}/auth/register'
+method: POST
+order: 4000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{customer2Email}}",
+      "password": "CustomerPass123!",
+      "fullName": "Secondary Isolation Customer"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const ts = Date.now();
+      const email2 = `customer2_${ts}_${Math.floor(Math.random() * 1000)}@example.com`;
+      pm.environment.set('customer2Email', email2);
+      pm.collectionVariables.set('customer2Email', email2);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Second customer registered (201)', function () {
+          pm.response.to.have.status(201);
+          const json = pm.response.json();
+          pm.expect(json.data.accessToken).to.be.a('string').and.not.empty;
+          pm.environment.set('customer2Token', json.data.accessToken);
+          pm.environment.set('user2Id', json.data.user.id);
+          pm.collectionVariables.set('customer2Token', json.data.accessToken);
+          pm.collectionVariables.set('user2Id', json.data.user.id);
+      });

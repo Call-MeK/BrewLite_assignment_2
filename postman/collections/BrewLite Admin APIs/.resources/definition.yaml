@@ -1,0 +1,28 @@
+$kind: collection
+name: BrewLite Admin APIs
+description: >-
+  Comprehensive Admin API test suite covering Admin Auth, Customer RBAC
+  enforcement (403), Users Management, Ingredients (/ingredients), Products &
+  Size Prices, Recipes & Conflicts, Stock Imports, Admin Orders State Machine,
+  and Payment Reconciliation.
+variables:
+  baseUrl: 'http://127.0.0.1:4000/api/v1'
+  adminEmail: admin@brewlite.test
+  adminPassword: Admin@12345
+  adminToken: ''
+  adminUserId: ''
+  customerEmail: ''
+  customerToken: ''
+  testUserId: ''
+  directIngredientId: ''
+  existingIngredientId: ''
+  existingIngredientStock: '0'
+  existingIngredientPrice: '0'
+  tempIngredientName: ''
+  recipeIngredientId: ''
+  newProductId: ''
+  tempProductName: ''
+  importId: ''
+  orderId: ''
+  paymentId: ''
+  sellableProductId: ''

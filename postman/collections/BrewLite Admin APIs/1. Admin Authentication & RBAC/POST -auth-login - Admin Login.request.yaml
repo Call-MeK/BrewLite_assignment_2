@@ -1,0 +1,42 @@
+$kind: http-request
+name: 'POST /auth/login - Admin Login'
+description: Authenticate as seeded Admin user (admin@brewlite.test) and persist adminToken/adminUserId.
+url: '{{baseUrl}}/auth/login'
+method: POST
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{adminEmail}}",
+      "password": "{{adminPassword}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.variables.get('adminEmail')) {
+          pm.collectionVariables.set('adminEmail', 'admin@brewlite.test');
+      }
+      if (!pm.variables.get('adminPassword')) {
+          pm.collectionVariables.set('adminPassword', 'Admin@12345');
+      }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Admin login succeeds (200)', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('adminToken and adminUserId saved', function () {
+          const json = pm.response.json();
+          const data = json.data;
+          pm.expect(data.accessToken).to.be.a('string').and.not.empty;
+          pm.environment.set('adminToken', data.accessToken);
+          pm.collectionVariables.set('adminToken', data.accessToken);
+          pm.environment.set('adminUserId', data.user.id);
+          pm.collectionVariables.set('adminUserId', data.user.id);
+      });

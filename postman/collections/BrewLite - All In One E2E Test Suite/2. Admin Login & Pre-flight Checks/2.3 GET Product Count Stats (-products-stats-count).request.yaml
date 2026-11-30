@@ -1,0 +1,20 @@
+$kind: http-request
+name: 2.3 GET Product Count Stats (/products/stats/count)
+url: "{{baseUrl}}/products/stats/count"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Product count is returned", function () {
+          var json = pm.response.json();
+          var count = (json.data && json.data.data !== undefined) ? json.data.data : (json.data !== undefined ? json.data : json);
+          pm.expect(count).to.be.a("number");
+      });
+    language: text/javascript
+order: 3000

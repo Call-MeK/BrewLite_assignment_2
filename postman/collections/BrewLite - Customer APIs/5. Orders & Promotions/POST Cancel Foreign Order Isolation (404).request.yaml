@@ -1,0 +1,15 @@
+$kind: http-request
+description: Verifies another customer cannot cancel this order (404 Not Found).
+url: '{{baseUrl}}/orders/{{orderId}}/cancel'
+method: POST
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{customer2Token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Foreign order cancel returns 404', function () {
+          pm.response.to.have.status(404);
+      });

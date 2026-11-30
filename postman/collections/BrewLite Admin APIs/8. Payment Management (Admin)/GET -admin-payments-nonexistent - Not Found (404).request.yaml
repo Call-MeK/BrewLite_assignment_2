@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'GET /admin/payments/nonexistent - Not Found (404)'
+description: Verifies non-existent payment ID returns 404 Not Found.
+url: '{{baseUrl}}/admin/payments/nonexistent-payment-id-999'
+method: GET
+order: 3500
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Nonexistent payment detail returns 404', function () {
+          pm.response.to.have.status(404);
+      });

@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'GET /admin/recipes/{{newProductId}}/M - Get Recipe for Size M'
+description: Get recipe ingredients for the temporary product and size M.
+url: '{{baseUrl}}/admin/recipes/{{newProductId}}/M'
+method: GET
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Recipe for size M returned (200)', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.productId).to.eql(pm.collectionVariables.get('newProductId'));
+          pm.expect(data.size).to.eql('M');
+          pm.expect(data.items).to.be.an('array');
+      });

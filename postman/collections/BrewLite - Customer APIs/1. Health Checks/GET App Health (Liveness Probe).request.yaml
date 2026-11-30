@@ -1,0 +1,22 @@
+$kind: http-request
+description: Checks the general application health and liveness.
+url: '{{baseUrl}}/health'
+method: GET
+order: 1000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('API service is live and wrapped by TransformInterceptor', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.statusCode).to.eql(200);
+          pm.expect(json.data).to.be.an('object');
+          pm.expect(json.data.status).to.eql('ok');
+          pm.expect(json.data.service).to.eql('brewlite-api');
+          pm.expect(json.timestamp).to.be.a('string');
+      });

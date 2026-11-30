@@ -1,0 +1,30 @@
+$kind: http-request
+description: Rejects pointsToUse exceeding user balance or order total (400).
+url: '{{baseUrl}}/orders'
+method: POST
+order: 4500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{coffeeProductId}}",
+          "quantity": 1,
+          "size": "M"
+        }
+      ],
+      "pointsToUse": 99990
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Exceeding points returns 400', function () {
+          pm.response.to.have.status(400);
+      });

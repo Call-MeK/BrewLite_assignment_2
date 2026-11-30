@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'PATCH /admin/recipes/ingredients/{{recipeIngredientId}} - Unit Change In Use Conflict (409)'
+description: Verifies changing unit of an ingredient currently used in a recipe is blocked (409).
+url: '{{baseUrl}}/admin/recipes/ingredients/{{recipeIngredientId}}'
+method: PATCH
+order: 5500
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{tempIngredientName}} Cập Nhật",
+      "unit": "ML"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Changing unit while in active recipe returns 409 Conflict', function () {
+          pm.response.to.have.status(409);
+      });

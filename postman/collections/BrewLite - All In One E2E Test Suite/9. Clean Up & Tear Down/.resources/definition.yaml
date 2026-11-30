@@ -1,0 +1,3 @@
+$kind: collection
+description: Canceling the test order and clearing user cart to keep test runs repeatable.
+order: 9000

@@ -1,0 +1,31 @@
+$kind: http-request
+name: '3.2 POST Customer Login (/auth/login)'
+url: '{{baseUrl}}/auth/login'
+method: POST
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{customerEmail}}",
+      "password": "{{customerPassword}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Customer Login response is 200 OK', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Token and userId refreshed on login', function () {
+          const data = pm.response.json().data;
+          pm.expect(data.accessToken).to.be.a('string').and.not.empty;
+          pm.environment.set('token', data.accessToken);
+          pm.collectionVariables.set('token', data.accessToken);
+          pm.environment.set('userId', data.user.id);
+          pm.collectionVariables.set('userId', data.user.id);
+      });

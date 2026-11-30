@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'DELETE /ingredients/{{directIngredientId}} - Delete Ingredient'
+description: Deletes the temporary ingredient created in this folder.
+url: '{{baseUrl}}/ingredients/{{directIngredientId}}'
+method: DELETE
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Ingredient deleted (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('directIngredientId'));
+      });

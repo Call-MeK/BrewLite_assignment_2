@@ -1,0 +1,34 @@
+$kind: http-request
+description: Rejects duplicate email registration regardless of uppercase/whitespace normalization (409).
+url: '{{baseUrl}}/auth/register'
+method: POST
+order: 3000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "  {{normalizedDupEmail}}  ",
+      "password": "CustomerPass123!",
+      "fullName": "Duplicate User"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const email = pm.environment.get('customerEmail') || pm.collectionVariables.get('customerEmail');
+      pm.variables.set('normalizedDupEmail', String(email).toUpperCase());
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Duplicate email returns 409 Conflict', function () {
+          pm.response.to.have.status(409);
+      });
+
+      pm.test('Error envelope reports conflict', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.false;
+          pm.expect(json.statusCode).to.eql(409);
+      });

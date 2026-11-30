@@ -1,0 +1,3 @@
+$kind: collection
+description: Manage warehouse stock import receipts, validation boundaries, stock/cost updates, and restoration.
+order: 6000

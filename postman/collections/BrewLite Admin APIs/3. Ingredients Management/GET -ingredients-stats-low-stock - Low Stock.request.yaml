@@ -1,0 +1,24 @@
+$kind: http-request
+name: 'GET /ingredients/stats/low-stock - Low Stock Ingredients'
+description: Retrieves ingredients below default stock threshold (500) and confirms temporary ingredient appears.
+url: '{{baseUrl}}/ingredients/stats/low-stock'
+method: GET
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Low stock list includes created low-stock ingredient', function () {
+          const json = pm.response.json();
+          const list = (json.data && Array.isArray(json.data.data)) ? json.data.data : json.data;
+          pm.expect(list).to.be.an('array');
+          const directId = pm.collectionVariables.get('directIngredientId');
+          pm.expect(list.some(function (i) { return i.id === directId; })).to.be.true;
+      });

@@ -1,0 +1,15 @@
+$kind: http-request
+description: Confirms pre-email-change JWT is rejected because email claim no longer matches DB (401).
+url: '{{baseUrl}}/auth/me'
+method: GET
+order: 13000
+headers:
+  - key: Authorization
+    value: 'Bearer {{oldToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Old JWT rejected after email change (401)', function () {
+          pm.response.to.have.status(401);
+      });

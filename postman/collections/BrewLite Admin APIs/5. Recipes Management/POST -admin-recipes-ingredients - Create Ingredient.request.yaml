@@ -1,0 +1,35 @@
+$kind: http-request
+name: 'POST /admin/recipes/ingredients - Create Ingredient'
+description: Create a temporary ingredient via /admin/recipes/ingredients and capture recipeIngredientId.
+url: '{{baseUrl}}/admin/recipes/ingredients'
+method: POST
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{tempIngredientName}}",
+      "unit": "G"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const ingName = 'Bột Matcha Test ' + Date.now();
+      pm.collectionVariables.set('tempIngredientName', ingName);
+      pm.environment.set('tempIngredientName', ingName);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Ingredient created (201)', function () {
+          pm.response.to.have.status(201);
+          const data = pm.response.json().data;
+          pm.expect(data.id).to.be.a('string').and.not.empty;
+          pm.expect(data.recipeCount).to.eql(0);
+          pm.collectionVariables.set('recipeIngredientId', data.id);
+      });

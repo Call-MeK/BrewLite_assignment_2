@@ -1,0 +1,39 @@
+$kind: http-request
+name: '2.1 POST Admin Login (/auth/login)'
+url: '{{baseUrl}}/auth/login'
+method: POST
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{adminEmail}}",
+      "password": "{{adminPassword}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.variables.get('adminEmail')) {
+          pm.collectionVariables.set('adminEmail', 'admin@brewlite.test');
+      }
+      if (!pm.variables.get('adminPassword')) {
+          pm.collectionVariables.set('adminPassword', 'Admin@12345');
+      }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Admin Login successful (200 OK)', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Save adminToken to environment and collection variables', function () {
+          const json = pm.response.json();
+          const token = json.data && json.data.accessToken;
+          pm.expect(token, 'Access token must exist').to.be.a('string').and.not.empty;
+          pm.environment.set('adminToken', token);
+          pm.collectionVariables.set('adminToken', token);
+      });

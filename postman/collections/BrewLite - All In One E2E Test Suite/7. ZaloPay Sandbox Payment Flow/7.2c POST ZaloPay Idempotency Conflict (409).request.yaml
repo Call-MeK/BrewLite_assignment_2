@@ -1,0 +1,27 @@
+$kind: http-request
+name: '7.2c POST Create ZaloPay Idempotency Conflict (409)'
+url: '{{baseUrl}}/payments/zalopay'
+method: POST
+order: 2600
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+  - key: Idempotency-Key
+    value: '{{idempotencyKey}}'
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "{{orderId}}",
+      "method": "BANK_CARD"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      pm.test('Idempotency conflict with changed method returns 409 (or 503 if disabled)', function () {
+          pm.response.to.have.status(enabled ? 409 : 503);
+      });

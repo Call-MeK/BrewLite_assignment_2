@@ -1,0 +1,34 @@
+$kind: http-request
+name: 5.2 POST Add Item to Cart (/cart/items)
+url: "{{baseUrl}}/cart/items"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "cartId": "{{cartId}}",
+      "productId": "{{productId}}",
+      "size": "M",
+      "quantity": 2
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Item added to cart (200 or 201)", function () {
+          pm.expect(pm.response.code).to.be.oneOf([200, 201]);
+      });
+
+      pm.test("Extract cartItemId", function () {
+          var json = pm.response.json();
+          var item = json.data || json;
+          var itemId = item.id || (item.items && item.items[0] && item.items[0].id);
+          if (itemId) {
+              pm.environment.set("cartItemId", itemId);
+              pm.collectionVariables.set("cartItemId", itemId);
+          }
+      });
+    language: text/javascript
+order: 2000

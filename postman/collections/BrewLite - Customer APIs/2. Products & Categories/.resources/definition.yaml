@@ -1,0 +1,3 @@
+$kind: collection
+description: Browse categories and products catalog, extract product ID for subsequent flows.
+order: 2000

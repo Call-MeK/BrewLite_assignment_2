@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'PATCH /admin/users/{{testUserId}}/role - Update User Role Back To CUSTOMER'
+description: Demotes the temporary test user back to CUSTOMER to leave roles clean (200).
+url: '{{baseUrl}}/admin/users/{{testUserId}}/role'
+method: PATCH
+order: 4500
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "role": "CUSTOMER"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('User role restored to CUSTOMER (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.role).to.eql('CUSTOMER');
+      });

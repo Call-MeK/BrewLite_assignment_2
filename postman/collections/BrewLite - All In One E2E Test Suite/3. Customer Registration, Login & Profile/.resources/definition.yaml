@@ -1,0 +1,3 @@
+$kind: collection
+description: End-user self-service registration, authentication, profile inspection, and update.
+order: 3000

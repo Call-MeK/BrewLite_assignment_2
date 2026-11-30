@@ -1,0 +1,21 @@
+$kind: http-request
+name: '6. Orders Health (/orders/health)'
+description: Measures Orders module liveness probe response time under load.
+url: '{{baseUrl}}/orders/health'
+method: GET
+order: 6000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+      pm.test('Orders module ready', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data.status).to.eql('Ready');
+      });
+      pm.test('Response time within 500ms', function () {
+          pm.expect(pm.response.responseTime).to.be.below(500);
+      });

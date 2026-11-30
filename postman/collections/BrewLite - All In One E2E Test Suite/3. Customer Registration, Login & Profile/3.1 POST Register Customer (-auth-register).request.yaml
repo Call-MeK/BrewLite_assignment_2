@@ -1,0 +1,44 @@
+$kind: http-request
+name: '3.1 POST Register Customer (/auth/register)'
+url: '{{baseUrl}}/auth/register'
+method: POST
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{customerEmail}}",
+      "password": "{{customerPassword}}",
+      "fullName": "BrewLite E2E Customer"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const timestamp = Date.now();
+      const dynEmail = 'customer_' + timestamp + '@brewlite.test';
+      const dynPass = 'Customer@123';
+      pm.environment.set('customerEmail', dynEmail);
+      pm.collectionVariables.set('customerEmail', dynEmail);
+      pm.environment.set('customerPassword', dynPass);
+      pm.collectionVariables.set('customerPassword', dynPass);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Customer Registration successful (201)', function () {
+          pm.response.to.have.status(201);
+      });
+
+      pm.test('Extract token & userId from registration', function () {
+          const json = pm.response.json();
+          const data = json.data;
+          pm.expect(data.accessToken).to.be.a('string').and.not.empty;
+          pm.expect(data.user.id).to.be.a('string').and.not.empty;
+          pm.environment.set('token', data.accessToken);
+          pm.collectionVariables.set('token', data.accessToken);
+          pm.environment.set('userId', data.user.id);
+          pm.collectionVariables.set('userId', data.user.id);
+      });

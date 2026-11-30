@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'PATCH /ingredients/{{directIngredientId}} - Update Ingredient'
+description: Updates ingredient stock/price and verifies version increments.
+url: '{{baseUrl}}/ingredients/{{directIngredientId}}'
+method: PATCH
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "stock": 600,
+      "price": 15000
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Ingredient updated (200) and version incremented', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.stock).to.eql(600);
+          pm.expect(data.price).to.eql(15000);
+          pm.expect(data.version).to.be.at.least(1);
+      });

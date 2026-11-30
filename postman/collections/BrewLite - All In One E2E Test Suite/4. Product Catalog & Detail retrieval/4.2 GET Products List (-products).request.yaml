@@ -1,0 +1,29 @@
+$kind: http-request
+name: '4.2 GET Products List (/products)'
+url: '{{baseUrl}}/products'
+method: GET
+order: 2000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Products list has sellable items with size M', function () {
+          const list = pm.response.json().data;
+          pm.expect(list).to.be.an('array').and.not.empty;
+          const hasSizeM = function (p) {
+              return p.isAvailable && Array.isArray(p.sizePrices) &&
+                  p.sizePrices.some(function (s) { return s.size === 'M' && s.isAvailable && s.availableQuantity > 0; });
+          };
+          const sellable = list.find(hasSizeM) || list[0];
+          const tea = list.find(function (p) { return p.categoryName !== 'Cà phê' && hasSizeM(p); }) || sellable;
+          const coffee = list.find(function (p) { return p.categoryName === 'Cà phê' && hasSizeM(p); }) || sellable;
+
+          pm.environment.set('productId', tea.id);
+          pm.collectionVariables.set('productId', tea.id);
+          pm.collectionVariables.set('teaProductId', tea.id);
+          pm.collectionVariables.set('coffeeProductId', coffee.id);
+      });

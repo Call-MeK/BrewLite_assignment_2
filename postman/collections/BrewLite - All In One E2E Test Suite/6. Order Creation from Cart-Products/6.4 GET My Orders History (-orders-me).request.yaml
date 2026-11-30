@@ -1,0 +1,23 @@
+$kind: http-request
+name: 6.4 GET My Orders History (/orders/me)
+url: "{{baseUrl}}/orders/me"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Order history contains created order", function () {
+          var json = pm.response.json();
+          var data = json.data || json;
+          pm.expect(data.items).to.be.an("array");
+          pm.expect(data).to.have.property("pagination");
+          var oid = pm.environment.get("orderId") || pm.collectionVariables.get("orderId");
+          pm.expect(data.items.some(function (o) { return o.id === oid; })).to.be.true;
+      });
+    language: text/javascript
+order: 4000

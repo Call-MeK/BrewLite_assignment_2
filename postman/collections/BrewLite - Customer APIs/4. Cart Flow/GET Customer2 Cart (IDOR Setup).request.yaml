@@ -1,0 +1,18 @@
+$kind: http-request
+description: Initializes Customer 2 cart to obtain cart2Id for foreign-write IDOR tests.
+url: '{{baseUrl}}/cart/{{user2Id}}'
+method: GET
+order: 1500
+headers:
+  - key: Authorization
+    value: 'Bearer {{customer2Token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Customer 2 cart initialized (200)', function () {
+          pm.response.to.have.status(200);
+          const json = pm.response.json();
+          pm.environment.set('cart2Id', json.data.id);
+          pm.collectionVariables.set('cart2Id', json.data.id);
+      });

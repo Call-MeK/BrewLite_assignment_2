@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'GET /admin/orders/invalid-cuid - Invalid ID Format (400)'
+description: Rejects order ID param not matching CUID format (400).
+url: '{{baseUrl}}/admin/orders/invalid-cuid-format'
+method: GET
+order: 3500
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid CUID returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

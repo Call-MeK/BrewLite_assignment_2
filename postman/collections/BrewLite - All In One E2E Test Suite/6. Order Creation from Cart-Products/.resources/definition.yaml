@@ -1,0 +1,4 @@
+$kind: collection
+name: 6. Order Creation from Cart/Products
+description: Order health, checking active promotions, creating a new order, and inspecting history/details.
+order: 6000

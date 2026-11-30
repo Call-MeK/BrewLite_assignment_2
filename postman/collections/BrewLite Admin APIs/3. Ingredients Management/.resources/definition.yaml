@@ -1,0 +1,3 @@
+$kind: collection
+description: Direct CRUD and low-stock stats for /ingredients (all 6 IngredientsController endpoints).
+order: 3000

@@ -1,0 +1,39 @@
+$kind: http-request
+description: Retrieves products and extracts sellable coffeeProductId, teaProductId, and productId with available size M.
+url: '{{baseUrl}}/products'
+method: GET
+order: 2000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Products list returned and extracts sellable coffee & tea products', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data).to.be.an('array');
+          pm.expect(json.data.length).to.be.greaterThan(0);
+
+          const hasSizeM = function (p) {
+              return p.isAvailable && Array.isArray(p.sizePrices) &&
+                  p.sizePrices.some(function (s) { return s.size === 'M' && s.isAvailable && s.availableQuantity > 0; });
+          };
+
+          const anySellable = json.data.find(hasSizeM) || json.data[0];
+          const coffee = json.data.find(function (p) { return p.categoryName === 'Cà phê' && hasSizeM(p); }) || anySellable;
+          const tea = json.data.find(function (p) { return p.categoryName !== 'Cà phê' && hasSizeM(p); }) || anySellable;
+
+          pm.expect(anySellable).to.have.property('id');
+          pm.expect(anySellable).to.have.property('basePrice');
+          pm.expect(anySellable.sizePrices).to.be.an('array');
+
+          pm.environment.set('productId', anySellable.id);
+          pm.collectionVariables.set('productId', anySellable.id);
+          pm.environment.set('coffeeProductId', coffee.id);
+          pm.collectionVariables.set('coffeeProductId', coffee.id);
+          pm.environment.set('teaProductId', tea.id);
+          pm.collectionVariables.set('teaProductId', tea.id);
+      });

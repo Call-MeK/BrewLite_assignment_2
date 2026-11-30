@@ -1,0 +1,17 @@
+$kind: http-request
+description: Confirms demo customer loyaltyPoints balance is fully restored after cancellation.
+url: '{{baseUrl}}/auth/me'
+method: GET
+order: 10500
+headers:
+  - key: Authorization
+    value: 'Bearer {{demoToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Demo customer loyaltyPoints restored to initial balance (200)', function () {
+          pm.response.to.have.status(200);
+          const initial = Number(pm.collectionVariables.get('demoInitialPoints'));
+          pm.expect(pm.response.json().data.loyaltyPoints).to.eql(initial);
+      });

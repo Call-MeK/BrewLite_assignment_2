@@ -1,0 +1,15 @@
+$kind: http-request
+description: Rejects querying latest payment for another customer's order (403 Forbidden).
+url: '{{baseUrl}}/payments/zalopay/orders/{{orderId}}'
+method: GET
+order: 4500
+headers:
+  - key: Authorization
+    value: 'Bearer {{customer2Token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Foreign user latest payment lookup returns 403', function () {
+          pm.response.to.have.status(403);
+      });

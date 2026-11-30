@@ -1,0 +1,50 @@
+$kind: http-request
+description: Creates a new order with tea, size L, topping, and WELCOME10 promotion; verifies server-side pricing.
+url: '{{baseUrl}}/orders'
+method: POST
+order: 5500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{teaProductId}}",
+          "quantity": 1,
+          "size": "L",
+          "toppingIds": ["{{toppingId}}"]
+        }
+      ],
+      "promotionCode": "WELCOME10",
+      "pointsToUse": 0
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 201', function () {
+          pm.response.to.have.status(201);
+      });
+
+      pm.test('Order created with WELCOME10 discount and PENDING status', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          const order = json.data;
+          pm.expect(order.id).to.be.a('string').and.not.empty;
+          pm.expect(order.status).to.eql('PENDING');
+          pm.expect(order.totalAmount).to.be.at.least(40000);
+          pm.expect(order.discountAmount).to.be.above(0);
+          pm.expect(order.discountAmount).to.be.at.most(20000);
+          pm.expect(order.finalAmount).to.eql(order.totalAmount - order.discountAmount);
+          pm.expect(order.pointsRedeemed).to.eql(0);
+          pm.expect(order.items).to.be.an('array').with.lengthOf(1);
+          pm.expect(order.items[0].toppings).to.be.an('array').with.lengthOf(1);
+
+          pm.environment.set('orderId', order.id);
+          pm.collectionVariables.set('orderId', order.id);
+      });

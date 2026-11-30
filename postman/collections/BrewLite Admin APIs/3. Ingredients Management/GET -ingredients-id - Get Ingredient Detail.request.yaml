@@ -1,0 +1,18 @@
+$kind: http-request
+name: 'GET /ingredients/{{directIngredientId}} - Get Ingredient Detail'
+description: Fetches a single ingredient by ID.
+url: '{{baseUrl}}/ingredients/{{directIngredientId}}'
+method: GET
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200 and matches ID', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.id).to.eql(pm.collectionVariables.get('directIngredientId'));
+      });

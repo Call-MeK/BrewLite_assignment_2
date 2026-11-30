@@ -1,0 +1,12 @@
+$kind: http-request
+description: Ensures unauthenticated requests to /cart/:userId are rejected (401).
+url: '{{baseUrl}}/cart/{{userId}}'
+method: GET
+order: 500
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Unauthenticated cart access returns 401', function () {
+          pm.response.to.have.status(401);
+      });

@@ -1,0 +1,20 @@
+$kind: http-request
+name: 8.1 GET Admin Recipes Catalog (/admin/recipes/catalog)
+url: "{{baseUrl}}/admin/recipes/catalog"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Catalog returned with ingredients list", function () {
+          var json = pm.response.json();
+          var data = json.data || json;
+          pm.expect(data).to.have.property("ingredients");
+      });
+    language: text/javascript
+order: 1000

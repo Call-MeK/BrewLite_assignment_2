@@ -1,0 +1,29 @@
+$kind: http-request
+description: Fetches details of the selected tea/fruit drink and captures toppingId.
+url: '{{baseUrl}}/products/{{teaProductId}}'
+method: GET
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Tea product detail includes sizePrices and supported toppings', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          const product = json.data;
+          const expectedId = pm.environment.get('teaProductId') || pm.collectionVariables.get('teaProductId');
+          pm.expect(product.id).to.eql(expectedId);
+          pm.expect(product.currency).to.eql('VND');
+          pm.expect(product.sizePrices).to.be.an('array').and.not.empty;
+          pm.expect(product.toppings).to.be.an('array');
+          if (product.categorySlug !== 'ca-phe' && product.toppings.length > 0) {
+              pm.expect(product.toppings.map(function (t) { return t.name; }))
+                  .to.include.members(['Vải', 'Đác thơm', 'Trân châu hoàng kim']);
+              pm.environment.set('toppingId', product.toppings[0].id);
+              pm.collectionVariables.set('toppingId', product.toppings[0].id);
+          }
+      });

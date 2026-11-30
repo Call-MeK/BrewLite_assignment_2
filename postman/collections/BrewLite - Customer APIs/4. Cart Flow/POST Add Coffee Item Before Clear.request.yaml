@@ -1,0 +1,26 @@
+$kind: http-request
+description: Adds a coffee item so cart clear can be tested non-emptily.
+url: '{{baseUrl}}/cart/items'
+method: POST
+order: 8500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "cartId": "{{cartId}}",
+      "productId": "{{coffeeProductId}}",
+      "quantity": 1,
+      "size": "M"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Item added before clear test (201)', function () {
+          pm.response.to.have.status(201);
+      });

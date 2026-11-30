@@ -1,0 +1,39 @@
+$kind: http-request
+name: 'POST /products - Create New Product'
+description: Create a new tea product under category tra-trai-cay and save newProductId.
+url: '{{baseUrl}}/products'
+method: POST
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{tempProductName}}",
+      "categorySlug": "tra-trai-cay",
+      "basePrice": 42000,
+      "isAvailable": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const name = 'Trà Sữa Oolong Test ' + Date.now();
+      pm.collectionVariables.set('tempProductName', name);
+      pm.environment.set('tempProductName', name);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Product created (201)', function () {
+          pm.response.to.have.status(201);
+          const json = pm.response.json();
+          const inner = json.data;
+          const product = (inner && inner.data) ? inner.data : inner;
+          pm.expect(product.id).to.be.a('string').and.not.empty;
+          pm.environment.set('newProductId', product.id);
+          pm.collectionVariables.set('newProductId', product.id);
+      });

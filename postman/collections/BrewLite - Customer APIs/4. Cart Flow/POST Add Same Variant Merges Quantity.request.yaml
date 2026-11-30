@@ -1,0 +1,31 @@
+$kind: http-request
+description: Verifies adding the exact same product/size/toppings merges into the existing cart item and sums quantity.
+url: '{{baseUrl}}/cart/items'
+method: POST
+order: 5500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "cartId": "{{cartId}}",
+      "productId": "{{teaProductId}}",
+      "quantity": 1,
+      "size": "M",
+      "toppingIds": ["{{toppingId}}"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Same variant merges quantity (1 + 1 = 2)', function () {
+          pm.response.to.have.status(201);
+          const json = pm.response.json();
+          const existingId = pm.environment.get('cartItemId') || pm.collectionVariables.get('cartItemId');
+          pm.expect(json.data.id).to.eql(existingId);
+          pm.expect(json.data.quantity).to.eql(2);
+      });

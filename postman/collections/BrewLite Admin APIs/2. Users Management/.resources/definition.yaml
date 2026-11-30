@@ -1,0 +1,3 @@
+$kind: collection
+description: Manage system users, verify admin/customer role checks, filters, self-demote protection, and role promotion/demotion round-trip.
+order: 2000

@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'PATCH /admin/recipes/ingredients/{{recipeIngredientId}} - Update Ingredient'
+description: Update ingredient name while keeping unit G.
+url: '{{baseUrl}}/admin/recipes/ingredients/{{recipeIngredientId}}'
+method: PATCH
+order: 3000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{tempIngredientName}} Cập Nhật",
+      "unit": "G"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Ingredient updated (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.name).to.include('Cập Nhật');
+      });

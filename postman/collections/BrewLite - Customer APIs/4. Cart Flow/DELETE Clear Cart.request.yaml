@@ -1,0 +1,20 @@
+$kind: http-request
+description: Clears all items from the specified cart.
+url: '{{baseUrl}}/cart/{{cartId}}/clear'
+method: DELETE
+order: 9500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Entire cart cleared successfully', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+      });

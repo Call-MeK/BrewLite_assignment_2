@@ -1,0 +1,3 @@
+$kind: collection
+description: Admin authentication and verifying system initial stats.
+order: 2000

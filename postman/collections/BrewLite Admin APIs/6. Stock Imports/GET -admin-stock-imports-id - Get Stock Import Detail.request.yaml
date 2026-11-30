@@ -1,0 +1,19 @@
+$kind: http-request
+name: 'GET /admin/stock-imports/{{importId}} - Get Stock Import Detail'
+description: Retrieve complete detail of a specific stock import by ID.
+url: '{{baseUrl}}/admin/stock-imports/{{importId}}'
+method: GET
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Stock import detail returned (200)', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.id).to.eql(pm.collectionVariables.get('importId'));
+          pm.expect(data.items).to.be.an('array').with.lengthOf(1);
+      });

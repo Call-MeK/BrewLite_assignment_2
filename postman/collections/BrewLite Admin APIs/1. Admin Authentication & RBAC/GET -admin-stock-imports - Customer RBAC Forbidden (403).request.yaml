@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'GET /admin/stock-imports - Customer RBAC Forbidden (403)'
+description: Verifies customer token cannot access /admin/stock-imports (403 Forbidden).
+url: '{{baseUrl}}/admin/stock-imports'
+method: GET
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{customerToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Customer rejected from /admin/stock-imports (403)', function () {
+          pm.response.to.have.status(403);
+      });

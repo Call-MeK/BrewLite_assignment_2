@@ -1,0 +1,46 @@
+$kind: http-request
+description: Initiates a ZaloPay sandbox payment transaction with Idempotency-Key and captures paymentId.
+url: '{{baseUrl}}/payments/zalopay'
+method: POST
+order: 2500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+  - key: Idempotency-Key
+    value: '{{idempotencyKey}}'
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "{{orderId}}",
+      "method": "E_WALLET"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const idemp = 'idemp_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+      pm.environment.set('idempotencyKey', idemp);
+      pm.collectionVariables.set('idempotencyKey', idemp);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      if (!enabled) {
+          pm.test('ZaloPay disabled in env returns 503', function () {
+              pm.response.to.have.status(503);
+          });
+      } else {
+          pm.test('ZaloPay payment recorded (201)', function () {
+              pm.response.to.have.status(201);
+              const json = pm.response.json();
+              pm.expect(json.success).to.be.true;
+              pm.expect(json.data.id).to.be.a('string').and.not.empty;
+              pm.expect(json.data.source).to.eql('ZALOPAY_SANDBOX');
+              pm.expect(json.data.status).to.be.oneOf(['PENDING', 'FAILED']);
+              pm.environment.set('paymentId', json.data.id);
+              pm.collectionVariables.set('paymentId', json.data.id);
+          });
+      }

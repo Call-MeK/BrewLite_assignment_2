@@ -1,0 +1,22 @@
+$kind: http-request
+name: 5.1 GET or Initialize Cart (/cart/{{userId}})
+url: "{{baseUrl}}/cart/{{userId}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Extract cartId", function () {
+          var json = pm.response.json();
+          var cart = json.data || json;
+          pm.expect(cart.id).to.be.a("string").and.not.empty;
+          pm.environment.set("cartId", cart.id);
+          pm.collectionVariables.set("cartId", cart.id);
+      });
+    language: text/javascript
+order: 1000

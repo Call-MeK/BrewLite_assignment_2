@@ -1,0 +1,24 @@
+$kind: http-request
+description: Retrieves order details, items, toppings, status history, and totals for {{orderId}}.
+url: '{{baseUrl}}/orders/{{orderId}}'
+method: GET
+order: 6500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Order detail matches orderId and includes statusHistory and toppings', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          const expectedOrderId = pm.environment.get('orderId') || pm.collectionVariables.get('orderId');
+          pm.expect(json.data.id).to.eql(expectedOrderId);
+          pm.expect(json.data.statusHistory).to.be.an('array').and.not.empty;
+          pm.expect(json.data.items[0].toppings).to.be.an('array').with.lengthOf(1);
+      });

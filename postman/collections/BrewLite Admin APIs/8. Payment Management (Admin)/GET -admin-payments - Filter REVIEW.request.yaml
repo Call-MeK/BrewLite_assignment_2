@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'GET /admin/payments - Filter REVIEW Status'
+description: Exercises the REVIEW status SQL filter branch for payment reconciliation.
+url: '{{baseUrl}}/admin/payments?page=1&limit=10&status=REVIEW&source=ZALOPAY_SANDBOX'
+method: GET
+order: 1500
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: limit
+    value: '10'
+  - key: status
+    value: REVIEW
+  - key: source
+    value: ZALOPAY_SANDBOX
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('REVIEW filter returns 200 and valid array', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.items).to.be.an('array');
+      });

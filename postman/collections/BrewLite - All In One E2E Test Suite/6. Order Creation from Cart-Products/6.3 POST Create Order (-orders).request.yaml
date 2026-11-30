@@ -1,0 +1,40 @@
+$kind: http-request
+name: '6.3 POST Create Order (/orders)'
+url: '{{baseUrl}}/orders'
+method: POST
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{productId}}",
+          "size": "L",
+          "quantity": 1
+        }
+      ],
+      "promotionCode": "WELCOME10"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Order created successfully (201)', function () {
+          pm.response.to.have.status(201);
+      });
+
+      pm.test('Order applies WELCOME10 discount and extracts orderId', function () {
+          const order = pm.response.json().data;
+          pm.expect(order.id).to.be.a('string').and.not.empty;
+          pm.expect(order.status).to.eql('PENDING');
+          pm.expect(order.discountAmount).to.be.above(0);
+          pm.expect(order.finalAmount).to.eql(order.totalAmount - order.discountAmount);
+          pm.environment.set('orderId', order.id);
+          pm.collectionVariables.set('orderId', order.id);
+      });

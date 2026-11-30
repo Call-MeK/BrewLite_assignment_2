@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'POST /ingredients - Invalid Payload (400)'
+description: Rejects negative stock and unsupported unit on ingredient creation (400).
+url: '{{baseUrl}}/ingredients'
+method: POST
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "",
+      "unit": "KG",
+      "stock": -5,
+      "price": -100
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Invalid ingredient payload returns 400 Bad Request', function () {
+          pm.response.to.have.status(400);
+      });

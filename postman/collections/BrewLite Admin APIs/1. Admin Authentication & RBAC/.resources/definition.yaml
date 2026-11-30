@@ -1,0 +1,3 @@
+$kind: collection
+description: Admin login, temporary customer setup, and 403 RBAC enforcement checks across admin routes.
+order: 1000

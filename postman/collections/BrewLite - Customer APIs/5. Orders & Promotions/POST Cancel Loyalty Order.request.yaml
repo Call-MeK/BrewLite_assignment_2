@@ -1,0 +1,16 @@
+$kind: http-request
+description: Cancels the loyalty order to verify spent points are refunded cleanly.
+url: '{{baseUrl}}/orders/{{demoOrderId}}/cancel'
+method: POST
+order: 10000
+headers:
+  - key: Authorization
+    value: 'Bearer {{demoToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Loyalty order cancelled (200)', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().data.status).to.eql('CANCELLED');
+      });

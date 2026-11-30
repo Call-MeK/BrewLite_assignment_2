@@ -1,0 +1,43 @@
+$kind: http-request
+name: '7.2 POST Create ZaloPay Payment (/payments/zalopay)'
+url: '{{baseUrl}}/payments/zalopay'
+method: POST
+order: 2000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+  - key: Idempotency-Key
+    value: '{{idempotencyKey}}'
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "{{orderId}}",
+      "method": "E_WALLET"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const idemp = 'e2e-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
+      pm.environment.set('idempotencyKey', idemp);
+      pm.collectionVariables.set('idempotencyKey', idemp);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      if (!enabled) {
+          pm.test('ZaloPay disabled returns 503', function () {
+              pm.response.to.have.status(503);
+          });
+      } else {
+          pm.test('Payment creation recorded (201)', function () {
+              pm.response.to.have.status(201);
+              const payment = pm.response.json().data;
+              pm.expect(payment.id).to.be.a('string').and.not.empty;
+              pm.environment.set('paymentId', payment.id);
+              pm.collectionVariables.set('paymentId', payment.id);
+          });
+      }

@@ -1,0 +1,15 @@
+$kind: http-request
+description: Verifies Customer 1 cannot read or upsert Customer 2 cart (403 Forbidden).
+url: '{{baseUrl}}/cart/{{user2Id}}'
+method: GET
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Cross-user cart access returns 403 Forbidden', function () {
+          pm.response.to.have.status(403);
+      });

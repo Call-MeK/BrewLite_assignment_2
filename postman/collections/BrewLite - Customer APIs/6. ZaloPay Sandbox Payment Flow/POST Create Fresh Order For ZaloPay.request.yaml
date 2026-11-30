@@ -1,0 +1,38 @@
+$kind: http-request
+description: Creates a fresh pending order explicitly before ZaloPay payment tests (avoids async pre-request races).
+url: '{{baseUrl}}/orders'
+method: POST
+order: 500
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        {
+          "productId": "{{coffeeProductId}}",
+          "quantity": 1,
+          "size": "M"
+        }
+      ]
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.environment.unset('paymentId');
+      pm.collectionVariables.unset('paymentId');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Fresh order created for ZaloPay flow (201)', function () {
+          pm.response.to.have.status(201);
+          const order = pm.response.json().data;
+          pm.expect(order.status).to.eql('PENDING');
+          pm.environment.set('orderId', order.id);
+          pm.collectionVariables.set('orderId', order.id);
+      });

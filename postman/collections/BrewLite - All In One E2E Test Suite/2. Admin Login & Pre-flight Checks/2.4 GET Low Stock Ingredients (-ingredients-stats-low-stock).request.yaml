@@ -1,0 +1,21 @@
+$kind: http-request
+name: '2.4 GET Low Stock Ingredients (/ingredients/stats/low-stock)'
+url: '{{baseUrl}}/ingredients/stats/low-stock'
+method: GET
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Low stock ingredients returned as array', function () {
+          const json = pm.response.json();
+          const list = (json.data && Array.isArray(json.data.data)) ? json.data.data : json.data;
+          pm.expect(list).to.be.an('array');
+      });

@@ -1,0 +1,20 @@
+$kind: http-request
+description: Verifies coffee product detail returns empty toppings list (coffee only supports sizes).
+url: '{{baseUrl}}/products/{{coffeeProductId}}'
+method: GET
+order: 4000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Coffee product exposes no toppings', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          if (json.data.categorySlug === 'ca-phe') {
+              pm.expect(json.data.toppings).to.be.an('array').with.lengthOf(0);
+          }
+      });

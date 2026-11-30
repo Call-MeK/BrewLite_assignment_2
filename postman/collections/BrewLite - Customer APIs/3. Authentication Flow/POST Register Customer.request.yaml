@@ -1,0 +1,52 @@
+$kind: http-request
+description: Registers a new customer account using a unique timestamped email, extracting token and userId.
+url: '{{baseUrl}}/auth/register'
+method: POST
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{customerEmail}}",
+      "password": "{{password}}",
+      "fullName": "{{customerFullName}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const timestamp = Date.now();
+      const dynamicEmail = `customer_${timestamp}@example.com`;
+      const defaultPassword = 'CustomerPass123!';
+      const customerName = `Brew Customer ${timestamp}`;
+
+      pm.environment.set('customerEmail', dynamicEmail);
+      pm.environment.set('password', defaultPassword);
+      pm.environment.set('customerFullName', customerName);
+
+      pm.collectionVariables.set('customerEmail', dynamicEmail);
+      pm.collectionVariables.set('password', defaultPassword);
+      pm.collectionVariables.set('customerFullName', customerName);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 201', function () {
+          pm.response.to.have.status(201);
+      });
+
+      pm.test('Customer registration returns session token and safe user data', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data).to.be.an('object');
+          pm.expect(json.data.accessToken).to.be.a('string').and.not.empty;
+          pm.expect(json.data.user).to.be.an('object');
+          pm.expect(json.data.user).not.to.have.property('passwordHash');
+
+          pm.environment.set('token', json.data.accessToken);
+          pm.environment.set('userId', json.data.user.id);
+          pm.collectionVariables.set('token', json.data.accessToken);
+          pm.collectionVariables.set('userId', json.data.user.id);
+      });

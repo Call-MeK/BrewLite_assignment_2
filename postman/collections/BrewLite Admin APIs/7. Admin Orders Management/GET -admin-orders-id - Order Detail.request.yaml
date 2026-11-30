@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'GET /admin/orders/{{orderId}} - Get Order Detail'
+description: Retrieves full order details for admin including customer info, items, payments, and statusHistory.
+url: '{{baseUrl}}/admin/orders/{{orderId}}'
+method: GET
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Admin order detail returns 200', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.id).to.eql(pm.collectionVariables.get('orderId'));
+          pm.expect(data.customer).to.have.property('id');
+          pm.expect(data.statusHistory).to.be.an('array').and.not.empty;
+      });

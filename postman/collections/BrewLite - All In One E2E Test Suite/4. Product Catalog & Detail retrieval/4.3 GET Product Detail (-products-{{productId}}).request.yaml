@@ -1,0 +1,22 @@
+$kind: http-request
+name: '4.3 GET Product Detail (/products/{{productId}})'
+url: '{{baseUrl}}/products/{{productId}}'
+method: GET
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('Product detail returned with toppings extracted', function () {
+          const product = pm.response.json().data;
+          const currentProductId = pm.environment.get('productId') || pm.collectionVariables.get('productId');
+          pm.expect(product.id).to.eql(currentProductId);
+          pm.expect(product.toppings).to.be.an('array');
+          if (product.toppings.length > 0) {
+              pm.collectionVariables.set('toppingId', product.toppings[0].id);
+          }
+      });

@@ -1,0 +1,35 @@
+$kind: http-request
+description: Replays the exact same Idempotency-Key and payload and asserts the identical payment record is returned.
+url: '{{baseUrl}}/payments/zalopay'
+method: POST
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+  - key: Content-Type
+    value: application/json
+  - key: Idempotency-Key
+    value: '{{idempotencyKey}}'
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "{{orderId}}",
+      "method": "E_WALLET"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const enabled = (pm.environment.get('zalopayEnabled') || pm.collectionVariables.get('zalopayEnabled')) === 'true';
+      if (!enabled) {
+          pm.test('ZaloPay disabled returns 503', function () {
+              pm.response.to.have.status(503);
+          });
+      } else {
+          pm.test('Idempotency replay returns 201 with same payment ID', function () {
+              pm.response.to.have.status(201);
+              const expectedId = pm.environment.get('paymentId') || pm.collectionVariables.get('paymentId');
+              pm.expect(pm.response.json().data.id).to.eql(expectedId);
+          });
+      }

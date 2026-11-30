@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'PATCH /ingredients/{{existingIngredientId}} - Restore Stock After Import Test'
+description: Restores existingIngredientId stock back to pre-import level so DB inventory stays clean.
+url: '{{baseUrl}}/ingredients/{{existingIngredientId}}'
+method: PATCH
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "stock": {{existingIngredientStock}}
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Ingredient stock restored (200)', function () {
+          pm.response.to.have.status(200);
+          const expected = Number(pm.collectionVariables.get('existingIngredientStock'));
+          pm.expect(pm.response.json().data.stock).to.eql(expected);
+      });

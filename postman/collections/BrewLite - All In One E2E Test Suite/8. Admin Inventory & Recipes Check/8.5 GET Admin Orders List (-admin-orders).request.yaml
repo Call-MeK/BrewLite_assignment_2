@@ -1,0 +1,24 @@
+$kind: http-request
+name: '8.5 GET Admin Orders List (/admin/orders)'
+url: '{{baseUrl}}/admin/orders?page=1&limit=10'
+method: GET
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{adminToken}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: limit
+    value: '10'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Admin orders list returns 200 with test order', function () {
+          pm.response.to.have.status(200);
+          const data = pm.response.json().data;
+          pm.expect(data.items).to.be.an('array');
+          const oid = pm.environment.get('orderId') || pm.collectionVariables.get('orderId');
+          pm.expect(data.items.some(function (o) { return o.id === oid; })).to.be.true;
+      });

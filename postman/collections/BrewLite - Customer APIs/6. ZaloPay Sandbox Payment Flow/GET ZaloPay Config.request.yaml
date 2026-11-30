@@ -1,0 +1,24 @@
+$kind: http-request
+description: Checks if ZaloPay Sandbox gateway is configured and records zalopayEnabled flag.
+url: '{{baseUrl}}/payments/zalopay/config'
+method: GET
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test('ZaloPay config returns boolean enabled flag', function () {
+          const json = pm.response.json();
+          pm.expect(json.success).to.be.true;
+          pm.expect(json.data.enabled).to.be.a('boolean');
+          const enabled = String(json.data.enabled);
+          pm.environment.set('zalopayEnabled', enabled);
+          pm.collectionVariables.set('zalopayEnabled', enabled);
+      });
