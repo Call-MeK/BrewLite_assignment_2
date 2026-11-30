@@ -1,0 +1,256 @@
+% =====================================================================
+%  Người A -- Task 2: Mô hình hóa hệ thống UML
+%  Nguồn: docs/diagrams/*.puml, Order&OrderHistory.drawio
+% =====================================================================
+\section{Task 2 -- Mô hình hóa hệ thống UML}
+
+Chương này trình bày các mô hình UML thể hiện các khía cạnh hành vi, tương tác và cấu trúc tĩnh của phân hệ trọng tâm \textbf{UC - Order} và toàn hệ thống BrewLite. Tất cả các sơ đồ đều được trích xuất từ mô hình thiết kế chuẩn trong các tệp \file{.drawio} và \file{.puml}.
+
+\subsection{Activity Diagram -- Biểu đồ hoạt động}
+
+Biểu đồ hoạt động mô tả luồng điều khiển nghiệp vụ, các điều kiện rẽ nhánh và cơ chế đảm bảo tính toàn vẹn dữ liệu khi đặt đơn và hủy đơn.
+
+\subsubsection{Quy trình đặt đơn hàng (Order Creation Process)}
+Quy trình đặt đơn gồm sự phối hợp giữa Khách hàng, Giao diện Next.js, API OrdersController và Cơ sở dữ liệu PostgreSQL. Các bước kiểm tra được thực hiện tuần tự: xác thực đăng nhập, kiểm tra giỏ hàng, tính giá server-side, và đặc biệt là bước kiểm tra tồn kho nguyên liệu (BOM) với atomic update trong transaction.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{../figures/diagrams/ad-order-create-part1.png}
+\caption{Activity Diagram: Quy trình đặt đơn hàng và trừ kho nguyên liệu (phần 1/2)}
+\label{figA:ad-order-create}
+\end{figure}
+
+\begin{figure}[H]
+\ContinuedFloat
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{../figures/diagrams/ad-order-create-part2.png}
+\caption{Activity Diagram: Quy trình đặt đơn hàng và trừ kho nguyên liệu (phần 2/2)}
+\label{figA:ad-order-create-part2}
+\end{figure}
+
+\subsubsection{Quy trình hủy đơn hàng (Order Cancellation Process)}
+Quy trình hủy đơn được kích hoạt bởi Khách hàng (khi đơn ở \code{PENDING} hoặc \code{PAYMENT\_FAILED}) hoặc Admin/Cronjob quá hạn. Điểm then chốt là hệ thống phục hồi tồn kho nguyên liệu dựa trên snapshot \code{OrderIngredientUsage} đã chụp tại thời điểm đặt đơn, tránh việc công thức thay đổi làm sai lệch lượng hoàn trả.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{../figures/diagrams/ad-order-cancel.png}
+\caption{Activity Diagram: Quy trình hủy đơn hàng và hoàn trả tồn kho}
+\label{figA:ad-order-cancel}
+\end{figure}
+
+\subsubsection{Biểu đồ hoạt động End-to-End toàn hệ thống}
+Sơ đồ hoạt động end-to-end bao quát toàn bộ hành trình từ duyệt thực đơn, chọn size/topping, thêm giỏ, đặt hàng, xử lý thanh toán đến các nhánh phục hồi sự cố:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{../figures/diagrams/activity-end-to-end-part1.png}
+\caption{Activity Diagram End-to-End: Luồng đặt đồ uống và thanh toán toàn hệ thống (phần 1/2)}
+\label{figA:activity-e2e}
+\end{figure}
+
+\begin{figure}[H]
+\ContinuedFloat
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{../figures/diagrams/activity-end-to-end-part2.png}
+\caption{Activity Diagram End-to-End: Luồng đặt đồ uống và thanh toán toàn hệ thống (phần 2/2)}
+\label{figA:activity-e2e-part2}
+\end{figure}
+
+\subsubsection{Biểu đồ hoạt động: Phân hệ Chi tiết món (Product Detail Activity Diagram)}
+Biểu đồ hoạt động thể hiện sự phối hợp luồng nghiệp vụ giữa 3 phân làn (swimlanes): \textbf{Khách hàng}, \textbf{Frontend (Next.js)} và \textbf{Backend (NestJS API)}. Quy trình bao quát từ khâu đọc tham số URL, truy vấn API, xác thực dữ liệu sản phẩm, tương tác chọn size/topping/số lượng và cơ chế lưu trữ an toàn vào \code{localStorage}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{../figures/diagrams/ad-product-detail-custom-part1.png}
+\caption{Activity Diagram: Quy trình hiển thị, tùy biến và thêm vào giỏ hàng (Product Detail) (phần 1/2)}
+\label{figA:ad-product-detail}
+\end{figure}
+
+\begin{figure}[H]
+\ContinuedFloat
+\centering
+\includegraphics[width=\textwidth,height=0.92\textheight,keepaspectratio]{../figures/diagrams/ad-product-detail-custom-part2.png}
+\caption{Activity Diagram: Quy trình hiển thị, tùy biến và thêm vào giỏ hàng (Product Detail) (phần 2/2)}
+\label{figA:ad-product-detail-part2}
+\end{figure}
+
+\subsection{Sequence Diagram -- Biểu đồ tuần tự}
+
+Biểu đồ tuần tự làm rõ sự tương tác thời gian thực giữa các đối tượng trong kiến trúc phân tầng (Client, Controller, Service, Database Transaction, Cronjob).
+
+\subsubsection{Sequence: Yêu cầu đặt đơn hàng}
+Biểu đồ mô tả chi tiết lời gọi \code{POST /api/v1/orders}. OrdersService mở một transaction ACID để trừ kho nguyên liệu theo thứ tự ID tăng dần, tạo bản ghi Order, OrderItem, và snapshot OrderIngredientUsage.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/diagrams/sd-order-create.png}
+\caption{Sequence Diagram: Yêu cầu đặt đơn hàng (Order Creation)}
+\label{figA:sd-order-create}
+\end{figure}
+
+\subsubsection{Sequence: Quy trình hủy đơn hàng thủ công}
+Mô tả lời gọi \code{POST /api/v1/orders/:id/cancel}. Hệ thống kiểm tra quyền sở hữu đơn (chỉ chủ đơn mới có quyền hủy), kiểm tra trạng thái hợp lệ, cập nhật trạng thái đơn \code{CANCELLED} và hoàn kho nguyên liệu theo snapshot.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/diagrams/sd-order-cancel.png}
+\caption{Sequence Diagram: Hủy đơn hàng và hoàn nguyên liệu theo snapshot}
+\label{figA:sd-order-cancel}
+\end{figure}
+
+\subsubsection{Sequence: Tự động hủy đơn quá hạn 15 phút (Cronjob)}
+Hệ thống Cronjob quét các đơn hàng \code{PENDING} có thời gian tạo vượt quá 15 phút. Cronjob tự động gọi quy trình hủy đơn, chuyển trạng thái sang \code{CANCELLED} và giải phóng nguyên liệu đã giữ về lại kho.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{../figures/diagrams/sd-order-cancel-15m.png}
+\caption{Sequence Diagram: Tự động hủy đơn hàng PENDING quá hạn 15 phút}
+\label{figA:sd-order-cancel-15m}
+\end{figure}
+
+\subsubsection{Sequence: Cập nhật trạng thái đơn hàng (Admin/Barista)}
+Biểu đồ mô tả thao tác cập nhật tiến độ pha chế từ phía nhân viên quầy: từ \code{PAID} $\rightarrow$ \code{PREPARING} $\rightarrow$ \code{READY} $\rightarrow$ \code{COMPLETED}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/diagrams/sd-order-status-update.png}
+\caption{Sequence Diagram: Cập nhật trạng thái đơn hàng bởi Admin/Barista}
+\label{figA:sd-order-status-update}
+\end{figure}
+
+\subsubsection{Sequence: Tải chi tiết món, tùy biến và thêm vào giỏ hàng}
+Biểu đồ tuần tự làm rõ sự tương tác giữa các thành phần kiến trúc: \textbf{Customer}, trang giao diện \textbf{ProductDetailPage}, hook quản lý trạng thái \textbf{useProductDetail.ts}, lớp giao tiếp \textbf{ApiClient.ts}, dịch vụ \textbf{Backend API} và kho lưu trữ \textbf{LocalStorage}. Mô hình phân định thành 3 giai đoạn rõ ràng: nạp thông tin món (\textit{Load Product Detail}), người dùng tùy biến (\textit{Select Product Options}) và thêm vào giỏ hàng (\textit{Add Product To Cart}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{../figures/diagrams/sd-product-detail-custom-p1.png}
+\caption{Sequence Diagram: Tải chi tiết sản phẩm (Product Detail -- Phần 1)}
+\label{figA:sd-product-detail}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{../figures/diagrams/sd-product-detail-custom-p2.png}
+\caption{Sequence Diagram: Cấu hình và thêm sản phẩm vào giỏ hàng (Product Detail -- Phần 2)}
+\label{figA:sd-product-detail-part2}
+\end{figure}
+
+\subsubsection{Sequence: Khởi tạo thanh toán ZaloPay Sandbox và kiểm soát Idempotency}
+Biểu đồ tuần tự mô tả quy trình khởi tạo giao dịch thanh toán trực tuyến qua cổng \textbf{ZaloPay Sandbox} (\code{POST /payments/zalopay}). Để ngăn chặn việc thanh toán trùng lặp khi người dùng bấm đúp hoặc mạng chập chờn, hệ thống bắt buộc sử dụng \code{Idempotency-Key}. Nếu khóa đã tồn tại và khớp nội dung đơn hàng, hệ thống lập tức trả về giao dịch cũ; nếu khóa mới, \code{Payment} trạng thái \code{PENDING} được lưu vào cơ sở dữ liệu trước khi gọi API sang ZaloPay Sandbox nhằm bảo toàn tính toàn vẹn trạng thái.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{../figures/diagrams/sd-zalopay-create-hd.png}
+\caption{Sequence Diagram: Khởi tạo thanh toán ZaloPay Sandbox và chống tạo trùng}
+\label{figA:sd-zalopay-create-main}
+\end{figure}
+
+\subsubsection{Sequence: Tiếp nhận Webhook Callback từ ZaloPay và cập nhật đơn hàng}
+Biểu đồ tuần tự làm rõ quy trình tiếp nhận thông báo thanh toán tức thì (IPN Callback) tại \code{POST /payments/zalopay/callback}. Hệ thống thẩm định chữ ký số HMAC-SHA256 (\code{verifyCallback}), kiểm tra mã giao dịch và số tiền trong Transaction ACID. Nếu hợp lệ, giao dịch được xác nhận (\code{SUCCESS}), đơn hàng chuyển sang trạng thái \code{PAID} và ghi nhận lịch sử trạng thái phục vụ đối soát.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{../figures/diagrams/sd-zalopay-callback-hd.png}
+\caption{Sequence Diagram: Thẩm định Callback ZaloPay và ghi nhận thanh toán}
+\label{figA:sd-zalopay-callback-main}
+\end{figure}
+
+\subsubsection{Sequence: Phân quyền quản trị và thay đổi vai trò người dùng (RBAC)}
+Biểu đồ tuần tự mô tả nghiệp vụ thay đổi vai trò giữa \code{CUSTOMER} và \code{ADMIN} (\code{PATCH /admin/users/:id/role}). Để ngăn ngừa leo thang đặc quyền hoặc race condition khi nhiều quản trị viên cùng thao tác, hệ thống cấm tài khoản tự đổi quyền của bản thân (\code{actorId == targetId}), kích hoạt \textbf{Advisory Lock} trong transaction PostgreSQL và kiểm tra lại quyền hạn của Admin trước khi cập nhật.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{../figures/diagrams/sd-user-change-role-hd.png}
+\caption{Sequence Diagram: Thay đổi vai trò người dùng an toàn bằng Advisory Lock}
+\label{figA:sd-user-change-role-main}
+\end{figure}
+
+\subsubsection{Sequence: Quản lý định lượng và lưu công thức pha chế BOM}
+Biểu đồ tuần tự mô tả quy trình lưu định lượng nguyên liệu cho từng kích cỡ món (\code{PUT /admin/recipes/:productId/:size}). Thao tác được bảo vệ trong Transaction với khóa \code{FOR SHARE} trên các nguyên liệu thành phần và \code{FOR UPDATE} trên giá kích cỡ, đảm bảo thay thế nguyên tử toàn bộ công thức và ngăn chặn việc nguyên liệu bị sửa đổi hoặc xóa xen kẽ.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{../figures/diagrams/sd-recipe-save-hd.png}
+\caption{Sequence Diagram: Lưu công thức pha chế nguyên tử (Atomic BOM Replacement)}
+\label{figA:sd-recipe-save-main}
+\end{figure}
+
+\subsection{Class Diagram -- Biểu đồ lớp miền nghiệp vụ}
+
+Biểu đồ lớp miền nghiệp vụ (Domain Model) thể hiện cấu trúc thực thể, thuộc tính và mối quan hệ giữa các bảng trong cơ sở dữ liệu PostgreSQL.
+
+\subsubsection{Class Diagram phân hệ Đặt hàng \& Lịch sử đơn}
+Hình~\ref{figA:cd-order} thể hiện các thực thể xoay quanh đơn hàng: \code{User}, \code{Order}, \code{OrderItem}, \code{OrderItemTopping}, \code{OrderStatusHistory}, \code{OrderIngredientUsage}, \code{Payment}, \code{Promotion} và \code{LoyaltyTransaction}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../figures/diagrams/cd-order.png}
+\caption{Class Diagram: Phân hệ Đặt hàng và Lịch sử đơn (Order Domain Model)}
+\label{figA:cd-order}
+\end{figure}
+
+\subsubsection{Class Diagram miền nghiệp vụ tổng thể}
+Sơ đồ lớp toàn hệ thống thể hiện mối quan hệ giữa tất cả 16 model trong schema Prisma, kết nối giữa Thực đơn (Product, Category, ProductSizePrice, Topping), Kho nguyên liệu (Ingredient, ProductRecipe, ToppingRecipe), và Giao dịch đơn hàng.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.93\textheight,keepaspectratio]{../figures/diagrams/class-domain-part1.png}
+\caption{Class Diagram miền nghiệp vụ tổng thể hệ thống BrewLite (phần 1/2)}
+\label{figA:class-domain}
+\end{figure}
+
+\begin{figure}[H]
+\ContinuedFloat
+\centering
+\includegraphics[width=\textwidth,height=0.93\textheight,keepaspectratio]{../figures/diagrams/class-domain-part2.png}
+\caption{Class Diagram miền nghiệp vụ tổng thể hệ thống BrewLite (phần 2/2)}
+\label{figA:class-domain-part2}
+\end{figure}
+
+\subsection{Máy trạng thái đơn hàng (Order State Machine)}
+
+Vòng đời của đơn hàng trải qua 7 trạng thái với 9 chuyển tiếp hợp lệ được kiểm soát chặt chẽ bởi \code{OrderService.transition()} và cơ chế khóa lạc quan (optimistic locking) qua trường \code{version}:
+
+\begin{table}[H]
+\centering\small
+\caption{Chín chuyển tiếp trạng thái hợp lệ của đơn hàng}
+\label{tab:order-transitions}
+\begin{tabularx}{\textwidth}{@{}c p{3.2cm} p{3.2cm} X@{}}
+\toprule
+\textbf{\#} & \textbf{Trạng thái nguồn} & \textbf{Trạng thái đích} & \textbf{Tác nhân / Sự kiện kích hoạt} \\
+\midrule
+1 & PENDING & PAID & Cổng thanh toán xác nhận thành công (IPN). \\
+2 & PENDING & PAYMENT\_FAILED & Thanh toán bị từ chối hoặc khách hủy tại cổng. \\
+3 & PENDING & CANCELLED & Khách hàng chủ động hủy hoặc Cronjob hủy quá 15 phút. \\
+4 & PAID & PREPARING & Barista nhận đơn và bắt đầu pha chế. \\
+5 & PAID & CANCELLED & Hủy đơn đã thanh toán (cần hoàn tiền thủ công). \\
+6 & PREPARING & READY & Barista hoàn tất pha chế, chuyển sang quầy nhận món. \\
+7 & READY & COMPLETED & Khách hàng nhận món tại quầy, hoàn tất đơn hàng. \\
+8 & PAYMENT\_FAILED & PENDING & Khách hàng chọn thử lại thanh toán với key mới. \\
+9 & PAYMENT\_FAILED & CANCELLED & Khách hàng hủy đơn sau khi thanh toán thất bại. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Kiểm tra tính nhất quán của mô hình}
+
+Để đảm bảo các mô hình thiết kế phản ánh chính xác yêu cầu nghiệp vụ và hiện thực mã nguồn, bảng kiểm tra tính nhất quán đối chiếu các điểm thiết kế then chốt:
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Bảng kiểm tra tính nhất quán giữa Yêu cầu, UML và Mã nguồn}
+\label{tab:model-consistency}
+\begin{tabularx}{\textwidth}{@{}p{3.2cm} p{2.2cm} p{3.6cm} X@{}}
+\toprule
+\textbf{Điểm thiết kế} & \textbf{Yêu cầu SRS} & \textbf{Biểu đồ UML} & \textbf{Điểm hiện thực trong Code} \\
+\midrule
+Xác thực phiên làm việc & FR-01..03 & Activity: check JWT; Sequence: JwtAuthGuard & \file{JwtAuthGuard}, \file{JwtStrategy}, \file{RolesGuard}. \\
+Tính giá server-side & FR-09 & Sequence: calculate() & \file{PricingService.calculate()} đọc giá từ DB. \\
+Trừ kho theo định lượng BOM & FR-14 & Activity/Sequence: trừ kho & Conditional atomic update trên bảng \code{ingredients}. \\
+Chống bán vượt tồn kho & NFR-03 & Activity: nhánh rollback & Transaction ACID rollback khi $stock < need$. \\
+Chống thanh toán trùng & FR-18, NFR-04 & Sequence: check key & Header \code{Idempotency-Key} + bảng \code{Payment}. \\
+Hoàn kho theo snapshot & FR-14, FR-16 & Activity: hoàn snapshot & \file{CancelOrderService} đọc \code{OrderIngredientUsage}. \\
+Tự động hủy đơn 15 phút & FR-16 & Sequence: cron 15m & NestJS \code{@Cron('0 * * * * *')} quét đơn PENDING. \\
+\bottomrule
+\end{tabularx}
+\end{table}
