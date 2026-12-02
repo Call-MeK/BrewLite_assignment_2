@@ -745,9 +745,9 @@ export class OrdersService {
     for (const order of expiredOrders) {
       try {
         await this.cancel(order.id, order.userId, "system", true);
-        console.log(`✅ Đã hoàn kho thành công đơn hàng hết hạn: ${order.id}`);
+        console.log(`Đã hoàn kho thành công đơn hàng hết hạn: ${order.id}`);
       } catch (error) {
-        console.error(`❌ Lỗi khi tự động hủy đơn ${order.id}:`, error.message);
+        console.error(`Lỗi khi tự động hủy đơn ${order.id}:`, error.message);
       }
     }
   }
